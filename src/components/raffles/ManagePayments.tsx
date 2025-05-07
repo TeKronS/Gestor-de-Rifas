@@ -1,9 +1,9 @@
+
 "use client";
 
-import type React from 'react';
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { Payment, PaymentStatus } from '@/services/payment';
-import { getPaymentsForRaffle } from '@/lib/raffles'; // Using mock raffle service for now
+import { getPaymentsForRaffle } from '@/lib/raffles';
 import { updatePaymentStatus } from '@/services/payment';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,7 +19,7 @@ interface ManagePaymentsProps {
   raffleId: string;
 }
 
-const paymentStatusConfig: Record<PaymentStatus, { label: string; icon: React.ElementType; color: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+const paymentStatusConfig: Record<PaymentStatus, { label: string; icon: ElementType; color: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pending: { label: "Por Confirmar", icon: Clock, color: "bg-yellow-500", variant: "secondary" },
   late: { label: "Compra Tardía", icon: FileWarning, color: "bg-orange-500", variant: "secondary" },
   confirmed: { label: "Confirmado", icon: CheckCircle2, color: "bg-green-500", variant: "default" },
@@ -47,8 +47,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const fetchPayments = useCallback(async (status: PaymentStatus) => {
     setIsLoading(true);
     try {
-      // In a real app, getPayments from '@/services/payment' would be used here.
-      // For now, we use getPaymentsForRaffle from lib/raffles which has mock data.
       const data = await getPaymentsForRaffle(raffleId, status) as Payment[];
       setPayments(data);
     } catch (error) {
@@ -65,9 +63,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const handleStatusChange = async (paymentId: string, newStatus: PaymentStatus) => {
     try {
-      await updatePaymentStatus(paymentId, newStatus); // This is a mock call
+      await updatePaymentStatus(paymentId, newStatus);
       toast({ title: "Éxito", description: `Estado del pago ${paymentId} actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      // Re-fetch payments for the current view or update local state optimistically
       fetchPayments(selectedStatus); 
     } catch (error) {
       console.error("Error updating payment status:", error);
@@ -151,7 +148,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                              </SelectTrigger>
                              <SelectContent>
                                {paymentStatusOptions
-                                 .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed') // Don't show current or confirmed
+                                 .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed')
                                  .map(opt => (
                                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
                                    {opt.label}
@@ -172,3 +169,5 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
+    
