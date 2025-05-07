@@ -91,66 +91,72 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       );
     }
     
+    // Simplified return to diagnose parsing error
     return (
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
-              <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
-              <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
-              <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
-              <TableHead>Estado Actual</TableHead>
-              {selectedStatus !== 'confirmed' && <TableHead className="text-right">Acciones</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {payments.map((payment) => (
-              <TableRow key={payment.paymentId}>
-                <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
-                <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
-                <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
-                <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
-                <TableCell>
-                  <Badge variant={paymentStatusConfig[payment.status].variant} className="whitespace-nowrap">
-                    <paymentStatusConfig[payment.status].icon className="h-3.5 w-3.5 mr-1.5" />
-                    {paymentStatusConfig[payment.status].label}
-                  </Badge>
-                </TableCell>
-                {selectedStatus !== 'confirmed' && (
-                    <TableCell className="text-right space-x-1">
-                    {payment.status !== 'confirmed' && (
-                        <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-green-600 hover:bg-green-100 hover:text-green-700"
-                        onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
-                        >
-                        <CheckCircle2 className="h-4 w-4 mr-1"/> Confirmar
-                        </Button>
-                    )}
-                    {payment.status === 'pending' && (
-                       <Select onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}>
-                         <SelectTrigger className="h-8 w-[150px] text-xs">
-                           <SelectValue placeholder="Cambiar estado" />
-                         </SelectTrigger>
-                         <SelectContent>
-                           {paymentStatusOptions
-                             .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed')
-                             .map(opt => (
-                             <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                               {opt.label}
-                             </SelectItem>
-                           ))}
-                         </SelectContent>
-                       </Select>
-                    )}
-                    </TableCell>
-                )}
+      <div>
+        <p>Payments table would appear here. Original content commented out for debugging.</p>
+        {/* 
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
+                <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
+                <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
+                <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
+                <TableHead>Estado Actual</TableHead>
+                {selectedStatus !== 'confirmed' && <TableHead className="text-right">Acciones</TableHead>}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {payments.map((payment) => (
+                <TableRow key={payment.paymentId}>
+                  <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
+                  <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
+                  <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
+                  <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
+                  <TableCell>
+                    <Badge variant={paymentStatusConfig[payment.status].variant} className="whitespace-nowrap">
+                      <paymentStatusConfig[payment.status].icon className="h-3.5 w-3.5 mr-1.5" />
+                      {paymentStatusConfig[payment.status].label}
+                    </Badge>
+                  </TableCell>
+                  {selectedStatus !== 'confirmed' && (
+                      <TableCell className="text-right space-x-1">
+                      {payment.status !== 'confirmed' && (
+                          <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-green-600 hover:bg-green-100 hover:text-green-700"
+                          onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
+                          >
+                          <CheckCircle2 className="h-4 w-4 mr-1"/> Confirmar
+                          </Button>
+                      )}
+                      {payment.status === 'pending' && (
+                         <Select onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}>
+                           <SelectTrigger className="h-8 w-[150px] text-xs">
+                             <SelectValue placeholder="Cambiar estado" />
+                           </SelectTrigger>
+                           <SelectContent>
+                             {paymentStatusOptions
+                               .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed')
+                               .map(opt => (
+                               <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                 {opt.label}
+                               </SelectItem>
+                             ))}
+                           </SelectContent>
+                         </Select>
+                      )}
+                      </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        */}
       </div>
     );
   };
