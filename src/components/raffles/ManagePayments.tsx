@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
@@ -12,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertCircle, CheckCircle2, Clock, XCircle, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ManagePaymentsProps {
@@ -55,7 +54,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [raffleId, toast, setIsLoading, setPayments]);
+  }, [raffleId, toast]);
 
   useEffect(() => {
     fetchPayments(selectedStatus);
@@ -65,7 +64,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       await updatePaymentStatus(paymentId, newStatus);
       toast({ title: "Éxito", description: `Estado del pago ${paymentId} actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      fetchPayments(selectedStatus);
+      fetchPayments(selectedStatus); 
     } catch (error) {
       console.error("Error updating payment status:", error);
       toast({ title: "Error", description: "No se pudo actualizar el estado del pago.", variant: "destructive" });
@@ -91,7 +90,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         </div>
       );
     }
-
+    
     return (
       <div className="overflow-x-auto">
         <Table>
