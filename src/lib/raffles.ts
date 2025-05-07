@@ -1,0 +1,131 @@
+import type { Raffle, Prize, Ticket, RaffleFormData, PrizeFormData } from '@/types';
+import type { PaymentStatus } from '@/services/payment';
+
+let mockRaffles: Raffle[] = [
+  {
+    id: 'raffle1',
+    title: 'Gran Rifa de Verano',
+    ticketQuantity: 999,
+    price: 10,
+    closeDate: new Date(new Date().setDate(new Date().getDate() + 30)), // 30 days from now
+    prizes: [
+      { id: 'prize1-1', raffleId: 'raffle1', name: 'Smart TV 55"', brand: 'Samsung', model: 'QLED Q80C', serial: 'SN123456789' },
+      { id: 'prize1-2', raffleId: 'raffle1', name: 'Bicicleta de Montaña', brand: 'Trek', model: 'Marlin 5' },
+      { id: 'prize1-3', raffleId: 'raffle1', name: '$100 en Efectivo' },
+    ],
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 5)), // 5 days ago
+    ticketsSold: 350,
+  },
+  {
+    id: 'raffle2',
+    title: 'Rifa Especial de Aniversario',
+    ticketQuantity: 9999,
+    price: 5,
+    prizes: [
+      { id: 'prize2-1', raffleId: 'raffle2', name: 'Laptop Gamer', brand: 'ASUS', model: 'ROG Strix G16', serial: 'SN987654321' },
+      { id: 'prize2-2', raffleId: 'raffle2', name: 'Consola de Videojuegos', brand: 'Sony', model: 'PlayStation 5' },
+    ],
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 2)), // 2 days ago
+    ticketsSold: 1200,
+  },
+];
+
+let mockTickets: Ticket[] = [
+    { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed' },
+    { id: 'ticket2', raffleId: 'raffle1', ticketNumber: '002', buyerName: 'Luis Gómez', buyerId: 'V-87654321', purchaseDate: new Date(), paymentStatus: 'pending' },
+    { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed' },
+];
+
+
+export async function createRaffle(formData: RaffleFormData): Promise<Raffle> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const newRaffleId = `raffle${Date.now()}`;
+      const newPrizes: Prize[] = formData.prizes.map((p, index) => ({
+        ...p,
+        id: `prize${newRaffleId}-${index}`,
+        raffleId: newRaffleId,
+      }));
+      const newRaffle: Raffle = {
+        ...formData,
+        id: newRaffleId,
+        prizes: newPrizes,
+        createdAt: new Date(),
+        ticketsSold: 0,
+      };
+      mockRaffles = [newRaffle, ...mockRaffles];
+      resolve(newRaffle);
+    }, 500);
+  });
+}
+
+export async function getRaffles(): Promise<Raffle[]> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      // Sort by createdAt, newest first
+      resolve([...mockRaffles].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
+    }, 300);
+  });
+}
+
+export async function getRaffleById(id: string): Promise<Raffle | undefined> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(mockRaffles.find(r => r.id === id));
+    }, 300);
+  });
+}
+
+export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(mockTickets.filter(t => t.raffleId === raffleId));
+      }, 300);
+    });
+}
+
+export async function getTicketByNumber(raffleId: string, ticketNumber: string): Promise<Ticket | undefined> {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            resolve(mockTickets.find(t => t.raffleId === raffleId && t.ticketNumber === ticketNumber));
+        }, 200);
+    });
+}
+
+// Placeholder for actual payment data related to a raffle
+export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<any[]> {
+  // This should integrate with the payment service or fetch payments linked to tickets of this raffle
+  // For now, return a subset of mockTickets with payment-like info
+  let payments = mockTickets
+    .filter(t => t.raffleId === raffleId)
+    .map(t => ({
+      paymentId: t.paymentId || `payment-${t.id}`,
+      ticketNumber: t.ticketNumber,
+      amount: mockRaffles.find(r => r.id === raffleId)?.price || 0,
+      paymentDate: t.purchaseDate,
+      status: t.paymentStatus,
+      referenceNumber: `REF-${t.ticketNumber}`
+    }));
+
+  if (status) {
+    payments = payments.filter(p => p.status === status);
+  }
+  return payments;
+}
+
+export async function updateRaffleTicketSold(raffleId: string, ticketsSoldIncrement: number): Promise<Raffle | undefined> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const raffleIndex = mockRaffles.findIndex(r => r.id === raffleId);
+      if (raffleIndex !== -1) {
+        mockRaffles[raffleIndex].ticketsSold += ticketsSoldIncrement;
+        if (mockRaffles[raffleIndex].ticketsSold > mockRaffles[raffleIndex].ticketQuantity) {
+           mockRaffles[raffleIndex].ticketsSold = mockRaffles[raffleIndex].ticketQuantity; // Cap at max
+        }
+        resolve(mockRaffles[raffleIndex]);
+      } else {
+        resolve(undefined);
+      }
+    }, 100);
+  });
+}
