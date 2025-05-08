@@ -18,7 +18,7 @@ export interface Prize {
 export interface Raffle {
   id: string;
   title: string;
-  ticketQuantity: 999 | 9999 | 100 | 500 | 10000; // Predefined quantities
+  ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   closeDate?: Date;
   prizes: Prize[];

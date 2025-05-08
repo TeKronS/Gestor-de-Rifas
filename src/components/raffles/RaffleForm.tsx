@@ -29,11 +29,8 @@ const prizeSchema = z.object({
 const raffleFormSchema = z.object({
   title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
   ticketQuantity: z.union([
-    z.literal(100),
-    z.literal(500),
     z.literal(999),
     z.literal(9999),
-    z.literal(10000),
   ]),
   price: z.coerce.number().positive({ message: 'El precio debe ser un número positivo.' }),
   closeDate: z.date().optional(),
@@ -109,7 +106,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {[100, 500, 999, 9999, 10000].map(qty => (
+                        {[999, 9999].map(qty => (
                           <SelectItem key={qty} value={String(qty)}>{qty} tickets</SelectItem>
                         ))}
                       </SelectContent>
