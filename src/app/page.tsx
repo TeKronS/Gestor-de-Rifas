@@ -31,16 +31,16 @@ export default function HomePage() {
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+        <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-2xl font-semibold text-primary">Crear Nueva Rifa</CardTitle>
             <PenSquare className="h-10 w-10 text-accent" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col flex-grow">
             <CardDescription className="mb-4">
               Configure todos los detalles para una nueva rifa, incluyendo premios, precios y fechas.
             </CardDescription>
-            <Button asChild className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
+            <Button asChild className="w-full bg-primary hover:bg-primary/90 text-primary-foreground mt-auto" size="lg">
               <Link href="/create-raffle">
                 <PenSquare className="mr-2 h-5 w-5" />
                 Crear Rifa
@@ -49,16 +49,16 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+        <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-2xl font-semibold text-primary">Gestionar Rifas Existentes</CardTitle>
             <LayoutList className="h-10 w-10 text-accent" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col flex-grow">
             <CardDescription className="mb-4">
               Vea, edite y administre todas sus rifas activas y pasadas. Realice seguimiento de ventas y gestione pagos.
             </CardDescription>
-            <Button asChild className="w-full bg-secondary hover:bg-secondary/80 text-secondary-foreground" size="lg">
+            <Button asChild className="w-full bg-secondary hover:bg-secondary/80 text-secondary-foreground mt-auto" size="lg">
               <Link href="/manage-raffles">
                 <LayoutList className="mr-2 h-5 w-5" />
                 Gestionar Rifas
