@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign } from 'lucide-react';
 import type { RaffleFormData, PrizeFormData } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -33,7 +33,7 @@ const raffleFormSchema = z.object({
     z.literal(999),
     z.literal(9999),
   ]),
-  price: z.coerce.number().positive({ message: 'El precio debe ser un número positivo.' }),
+  price: z.coerce.number().min(1, { message: 'El precio por ticket debe ser al menos 1.' }),
   minTicketsPerPurchase: z.coerce.number()
     .int({ message: 'La cantidad mínima de tickets por compra debe ser un número entero.' })
     .min(1, {message: 'La cantidad mínima de tickets por compra debe ser al menos 1.'}),
@@ -55,7 +55,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     defaultValues: initialData || {
       title: '',
       ticketQuantity: 999,
-      price: 0,
+      price: 1, // Default to 1
       minTicketsPerPurchase: 1,
       prizes: [{ name: '', brand: '', model: '', serial: '' }],
     },
@@ -134,9 +134,12 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Precio por Ticket (Bs.) *</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="Ej: 50" {...field} />
-                    </FormControl>
+                     <div className="relative">
+                        <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <FormControl>
+                          <Input type="number" placeholder="Ej: 50" {...field} className="pl-10" min="1"/>
+                        </FormControl>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -152,7 +155,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                   <div className="relative">
                     <ListChecks className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <FormControl>
-                      <Input type="number" placeholder="Ej: 1" {...field} className="pl-10"/>
+                      <Input type="number" placeholder="Ej: 1" {...field} className="pl-10" min="1"/>
                     </FormControl>
                   </div>
                   <FormMessage />
@@ -302,3 +305,4 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     </Card>
   );
 }
+
