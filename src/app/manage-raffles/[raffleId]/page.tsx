@@ -143,15 +143,15 @@ export default function RaffleDetailsPage() {
             </div>
             
             <Tabs defaultValue="tickets" className="w-full">
-              <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 mb-4 bg-primary/10">
-                <TabsTrigger value="tickets" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
-                  <Users className="mr-2 h-5 w-5" /> Tickets Comprados
+              <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 mb-4 bg-primary/10 h-auto">
+                <TabsTrigger value="tickets" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                  <Users className="mr-2 h-5 w-5 flex-shrink-0" /> Tickets Comprados
                 </TabsTrigger>
-                <TabsTrigger value="payments" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
-                  <CreditCard className="mr-2 h-5 w-5" /> Gestionar Pagos
+                <TabsTrigger value="payments" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                  <CreditCard className="mr-2 h-5 w-5 flex-shrink-0" /> Gestionar Pagos
                 </TabsTrigger>
-                <TabsTrigger value="prizes" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
-                  <Gift className="mr-2 h-5 w-5" /> Lista de Premios
+                <TabsTrigger value="prizes" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                  <Gift className="mr-2 h-5 w-5 flex-shrink-0" /> Lista de Premios
                 </TabsTrigger>
               </TabsList>
 
