@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -39,12 +40,24 @@ const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'null_reference', label: 'Referencia Nula' },
 ];
 
+const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
+  { value: 'late', label: paymentStatusConfig.late.label },
+  { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
+  { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label },
+  { value: 'null_reference', label: paymentStatusConfig.null_reference.label },
+];
+
 
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<PaymentStatus>('pending');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
+  const [paymentToRejectId, setPaymentToRejectId] = useState<string | null>(null);
+  const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | null>(null);
+
 
   const fetchPayments = useCallback(async (status: PaymentStatus) => {
     setIsLoading(true);
@@ -67,12 +80,28 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       await updatePaymentStatus(paymentId, newStatus);
       toast({ title: "Éxito", description: `Estado del pago ${paymentId} actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      fetchPayments(selectedStatus); // Refresh the list for the current_status
+      fetchPayments(selectedStatus); 
     } catch (error) {
       console.error("Error updating payment status:", error);
       toast({ title: "Error", description: "No se pudo actualizar el estado del pago.", variant: "destructive" });
     }
   };
+
+  const openRejectionDialog = (paymentId: string) => {
+    setPaymentToRejectId(paymentId);
+    setSelectedRejectionReason(null);
+    setIsRejectionDialogOpen(true);
+  };
+
+  const handleConfirmRejection = () => {
+    if (paymentToRejectId && selectedRejectionReason) {
+      handleStatusChange(paymentToRejectId, selectedRejectionReason);
+    }
+    setIsRejectionDialogOpen(false);
+    setPaymentToRejectId(null);
+    setSelectedRejectionReason(null);
+  };
+
 
   const handleCopyReference = (referenceNumber: string | undefined) => {
     if (referenceNumber) {
@@ -121,7 +150,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 <CardHeader>
                     <div className="flex justify-between items-start">
                         <CardTitle className="text-lg break-all">
-                            Ref: {payment.referenceNumber || 'N/A'}
+                           Ref: {payment.referenceNumber || 'N/A'}
                         </CardTitle>
                         {payment.referenceNumber && (
                             <Button
@@ -154,7 +183,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     size="sm"
                     variant="outline"
                     className="w-full sm:w-auto text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
-                    onClick={() => handleStatusChange(payment.paymentId, 'rejected')}
+                    onClick={() => openRejectionDialog(payment.paymentId)}
                     >
                     <XCircle className="mr-2 h-4 w-4" /> Rechazar
                     </Button>
@@ -211,7 +240,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                                         size="sm"
                                         variant="outline"
                                         className="text-xs text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
-                                        onClick={() => handleStatusChange(payment.paymentId, 'rejected')}
+                                        onClick={() => openRejectionDialog(payment.paymentId)}
                                     >
                                         <XCircle className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Rechazar</span>
                                     </Button>
@@ -276,6 +305,46 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         </div>
         {renderPaymentContent()}
       </CardContent>
+      <AlertDialog open={isRejectionDialogOpen} onOpenChange={setIsRejectionDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Seleccionar Motivo de Rechazo</AlertDialogTitle>
+            <AlertDialogDescription>
+              Elija el motivo por el cual se rechaza este pago. Esta acción actualizará el estado del pago.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-4">
+            <Select
+              value={selectedRejectionReason || ''}
+              onValueChange={(value) => setSelectedRejectionReason(value as PaymentStatus)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccione un motivo..." />
+              </SelectTrigger>
+              <SelectContent>
+                {rejectionReasonOptions.map(opt => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {isRejectionDialogOpen && !selectedRejectionReason && ( 
+                <p className="text-sm text-red-500 mt-2">Debe seleccionar un motivo.</p>
+            )}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setIsRejectionDialogOpen(false);
+              setPaymentToRejectId(null);
+              setSelectedRejectionReason(null);
+            }}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmRejection} disabled={!selectedRejectionReason}>
+              Confirmar Rechazo
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
