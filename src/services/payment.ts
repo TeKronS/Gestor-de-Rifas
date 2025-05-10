@@ -13,8 +13,14 @@ export interface Payment {
   paymentId: string;
   /**
    * The ticket number associated with the payment.
+   * This might represent one specific ticket if a payment covers multiple,
+   * or could be a general reference.
    */
   ticketNumber: string;
+  /**
+   * The quantity of tickets covered by this payment.
+   */
+  ticketQuantity?: number;
   /**
    * The amount paid.
    */

@@ -1,5 +1,5 @@
 import type { Raffle, Prize, Ticket, RaffleFormData, PrizeFormData } from '@/types';
-import type { PaymentStatus } from '@/services/payment';
+import type { Payment, PaymentStatus } from '@/services/payment';
 
 let mockRaffles: Raffle[] = [
   {
@@ -100,19 +100,26 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
 }
 
 // Placeholder for actual payment data related to a raffle
-export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<any[]> {
-  // This should integrate with the payment service or fetch payments linked to tickets of this raffle
-  // For now, return a subset of mockTickets with payment-like info
+export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<Payment[]> {
+  const raffle = mockRaffles.find(r => r.id === raffleId);
+  
   let payments = mockTickets
     .filter(t => t.raffleId === raffleId)
-    .map(t => ({
-      paymentId: t.paymentId || `payment-${t.id}`,
-      ticketNumber: t.ticketNumber,
-      amount: mockRaffles.find(r => r.id === raffleId)?.price || 0,
-      paymentDate: t.purchaseDate,
-      status: t.paymentStatus,
-      referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}` // Made reference more unique
-    }));
+    .map(t => {
+      // For mock data, assume ticketQuantity for a payment is the raffle's minTicketsPerPurchase.
+      // A real system would store the actual quantity with the payment.
+      const ticketQuantityForPayment = raffle ? raffle.minTicketsPerPurchase : 1;
+      
+      return {
+        paymentId: t.paymentId || `payment-${t.id}`,
+        ticketNumber: t.ticketNumber, // Still keep ticketNumber for other views/data integrity
+        ticketQuantity: ticketQuantityForPayment,
+        amount: (raffle?.price || 0) * ticketQuantityForPayment, // Amount should reflect quantity
+        paymentDate: t.purchaseDate,
+        status: t.paymentStatus,
+        referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}`
+      };
+    });
 
   if (status) {
     payments = payments.filter(p => p.status === status);

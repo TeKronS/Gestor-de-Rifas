@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
@@ -11,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ManagePaymentsProps {
@@ -105,14 +106,20 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             {payments.map((payment) => (
                 <Card key={payment.paymentId} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
                 <CardHeader>
-                    <CardTitle className="text-lg">Ticket Nº: {payment.ticketNumber}</CardTitle>
+                    <CardTitle className="text-lg">Pago Pendiente</CardTitle>
                     <CardDescription>
-                        Referencia: {payment.referenceNumber || 'N/A'} <br />
-                        Fecha Pago: {format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}
+                        Referencia: {payment.referenceNumber || 'N/A'}
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="flex-grow">
-                    <p className="text-sm font-semibold">Monto: <span className="font-normal">{payment.amount.toFixed(2)} Bs.</span></p>
+                <CardContent className="flex-grow space-y-2">
+                    <div className="flex items-center">
+                        <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <p className="text-sm">Cantidad de Tickets: <span className="font-semibold">{payment.ticketQuantity || 'N/A'}</span></p>
+                    </div>
+                    <div className="flex items-center">
+                        <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <p className="text-sm">Monto: <span className="font-semibold">{payment.amount.toFixed(2)} Bs.</span></p>
+                    </div>
                 </CardContent>
                 <CardFooter className="flex flex-col sm:flex-row justify-end gap-2 border-t pt-4 mt-auto">
                     <Button
@@ -145,6 +152,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 <TableRow>
                     <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
                     <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
+                    <TableHead><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
                     <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
                     <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
                     <TableHead>Estado Actual</TableHead>
@@ -157,6 +165,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         <TableRow key={payment.paymentId}>
                         <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
                         <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
+                        <TableCell>{payment.ticketQuantity || 'N/A'}</TableCell>
                         <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
                         <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
                         <TableCell>
