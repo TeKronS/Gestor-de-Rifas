@@ -34,7 +34,9 @@ const raffleFormSchema = z.object({
     z.literal(9999),
   ]),
   price: z.coerce.number().positive({ message: 'El precio debe ser un número positivo.' }),
-  minTicketsPerPurchase: z.coerce.number().int().positive({ message: 'La cantidad mínima de tickets por compra debe ser un número entero positivo.' }).min(1, {message: 'La cantidad mínima debe ser al menos 1.'}),
+  minTicketsPerPurchase: z.coerce.number()
+    .int({ message: 'La cantidad mínima de tickets por compra debe ser un número entero.' })
+    .min(1, {message: 'La cantidad mínima de tickets por compra debe ser al menos 1.'}),
   closeDate: z.date().optional(),
   prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
 });
