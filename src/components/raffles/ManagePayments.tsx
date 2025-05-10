@@ -106,9 +106,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             {payments.map((payment) => (
                 <Card key={payment.paymentId} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
                 <CardHeader>
-                    <CardTitle className="text-lg">Pago Pendiente</CardTitle>
+                    <CardTitle className="text-lg break-all">Ref: {payment.referenceNumber || 'N/A'}</CardTitle>
                     <CardDescription>
-                        Referencia: {payment.referenceNumber || 'N/A'}
+                       Estado: Pago Pendiente
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-grow space-y-2">
@@ -146,6 +146,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     
     // Default case (other statuses)
     return (
+      <>
         <div className="overflow-x-auto">
             <Table>
                 <TableHeader>
@@ -221,6 +222,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 </TableBody>
             </Table>
         </div>
+      </>
     );
   };
 
