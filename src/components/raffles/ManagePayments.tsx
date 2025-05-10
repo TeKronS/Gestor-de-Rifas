@@ -75,33 +75,31 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   };
 
   const renderPaymentContent = () => {
+    let content: JSX.Element;
+
     if (isLoading) {
-      return (
+      content = (
         <div className="text-center py-8">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div>
           <p className="mt-4 text-muted-foreground">Cargando pagos...</p>
         </div>
       );
-    }
-    
-    if (payments.length === 0) {
+    } else if (payments.length === 0) {
       const message = selectedStatus === 'pending' 
         ? "No hay pagos pendientes de confirmación en este momento."
         : `No hay pagos en estado "${paymentStatusConfig[selectedStatus].label}".`;
       const subMessage = selectedStatus === 'pending'
         ? "Todos los pagos han sido procesados o no hay pagos nuevos."
         : "Seleccione otro estado o verifique más tarde.";
-      return (
+      content = (
         <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
           <AlertCircle className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <p className="text-lg font-medium">{message}</p>
           <p className="text-muted-foreground">{subMessage}</p>
         </div>
       );
-    }
-    
-    if (selectedStatus === 'pending') {
-        return (
+    } else if (selectedStatus === 'pending') {
+        content = (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {payments.map((payment) => (
                 <Card key={payment.paymentId} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
@@ -137,80 +135,83 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             </div>
         );
     } else {
-        return (
-            <div className="overflow-x-auto">
-            <Table>
-                <TableHeader>
-                <TableRow>
-                    <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
-                    <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
-                    <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
-                    <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
-                    <TableHead>Estado Actual</TableHead>
-                    {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && <TableHead className="text-right">Acciones</TableHead>}
-                </TableRow>
-                </TableHeader>
-                <TableBody>
-                {payments.map((payment) => (
-                    <TableRow key={payment.paymentId}>
-                    <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
-                    <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
-                    <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
-                    <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
-                    <TableCell>
-                        <Badge variant={paymentStatusConfig[payment.status].variant} className="whitespace-nowrap">
-                        <paymentStatusConfig[payment.status].icon className="h-3.5 w-3.5 mr-1.5" />
-                        {paymentStatusConfig[payment.status].label}
-                        </Badge>
-                    </TableCell>
-                    {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && (
-                        <TableCell className="text-right space-x-1">
-                         {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
-                            <>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="text-xs text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
-                                    onClick={() => handleStatusChange(payment.paymentId, 'rejected')}
-                                >
-                                    <XCircle className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Rechazar</span>
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600"
-                                    onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
-                                >
-                                    <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
-                                </Button>
-                                <Select 
-                                    onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}
-                                    value={payment.status}
-                                >
-                                    <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
-                                        <SelectValue placeholder="Cambiar" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                    {paymentStatusOptions
-                                        .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed' && opt.value !== 'rejected' && opt.value !== payment.status)
-                                        .map(opt => (
-                                        <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                        {opt.label}
-                                        </SelectItem>
-                                    ))}
-                                    </SelectContent>
-                                </Select>
-                            </>
-                         )}
-                        </TableCell>
-                    )}
+        content = (
+            <React.Fragment>
+              <div className="overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                    <TableRow>
+                        <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
+                        <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
+                        <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
+                        <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
+                        <TableHead>Estado Actual</TableHead>
+                        {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && <TableHead className="text-right">Acciones</TableHead>}
                     </TableRow>
-                ))}
-                </TableBody>
-            </Table>
-            </div>
+                    </TableHeader>
+                    <TableBody>
+                    {payments.map((payment) => (
+                        <TableRow key={payment.paymentId}>
+                        <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
+                        <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
+                        <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
+                        <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
+                        <TableCell>
+                            <Badge variant={paymentStatusConfig[payment.status].variant} className="whitespace-nowrap">
+                            <paymentStatusConfig[payment.status].icon className="h-3.5 w-3.5 mr-1.5" />
+                            {paymentStatusConfig[payment.status].label}
+                            </Badge>
+                        </TableCell>
+                        {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && (
+                            <TableCell className="text-right space-x-1">
+                            {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
+                                <>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="text-xs text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
+                                        onClick={() => handleStatusChange(payment.paymentId, 'rejected')}
+                                    >
+                                        <XCircle className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Rechazar</span>
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600"
+                                        onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
+                                    >
+                                        <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
+                                    </Button>
+                                    <Select 
+                                        onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}
+                                        value={payment.status}
+                                    >
+                                        <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
+                                            <SelectValue placeholder="Cambiar" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                        {paymentStatusOptions
+                                            .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed' && opt.value !== 'rejected' && opt.value !== payment.status)
+                                            .map(opt => (
+                                            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                            {opt.label}
+                                            </SelectItem>
+                                        ))}
+                                        </SelectContent>
+                                    </Select>
+                                </>
+                            )}
+                            </TableCell>
+                        )}
+                        </TableRow>
+                    ))}
+                    </TableBody>
+                </Table>
+              </div>
+            </React.Fragment>
         );
     }
+    return content;
   };
 
   return (
@@ -238,3 +239,4 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
