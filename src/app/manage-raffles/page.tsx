@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -187,7 +188,7 @@ export default function ManageRafflesPage() {
                       )}
                     </CardContent>
                     <CardFooter>
-                      <Button asChild className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
+                      <Button asChild className="w-full bg-accent hover:bg-accent/90 text-accent-foreground justify-start overflow-hidden">
                         <Link href={`/manage-raffles/${raffle.id}`}>
                           <Eye className="mr-2 h-5 w-5" />
                           Ver Detalles y Gestionar
