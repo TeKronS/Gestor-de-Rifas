@@ -143,7 +143,7 @@ export default function RaffleDetailsPage() {
             </div>
             
             <Tabs defaultValue="tickets" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-4 bg-primary/10">
+              <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 mb-4 bg-primary/10">
                 <TabsTrigger value="tickets" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
                   <Users className="mr-2 h-5 w-5" /> Tickets Comprados
                 </TabsTrigger>
