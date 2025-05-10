@@ -33,32 +33,22 @@ export interface Payment {
   referenceNumber?: string;
 }
 
+// Import the mock update function from raffles.ts
+// This is a workaround for mock data. In a real app, this would be an API call.
+import { updateMockTicketPaymentStatus } from '@/lib/raffles';
+
+
 /**
  * Asynchronously retrieves payments based on the provided criteria.
- *
+ * This function is largely a placeholder as getPaymentsForRaffle in lib/raffles.ts is used.
  * @param status The status of payments to retrieve.
  * @returns A promise that resolves to an array of Payment objects.
  */
 export async function getPayments(status: PaymentStatus): Promise<Payment[]> {
-  // TODO: Implement this by calling an API.
-  return [
-    {
-      paymentId: '1',
-      ticketNumber: '123',
-      amount: 50,
-      paymentDate: new Date(),
-      status: 'pending',
-      referenceNumber: 'REF123',
-    },
-    {
-      paymentId: '2',
-      ticketNumber: '456',
-      amount: 50,
-      paymentDate: new Date(),
-      status: 'confirmed',
-      referenceNumber: 'REF456',
-    },
-  ];
+  // This function is less relevant now that getPaymentsForRaffle handles mock data retrieval
+  // but kept for conceptual completeness of a "payment service".
+  console.warn("getPayments function in services/payment.ts is a placeholder and might not be actively used for mock data display. Check lib/raffles.ts.")
+  return [];
 }
 
 /**
@@ -69,9 +59,11 @@ export async function getPayments(status: PaymentStatus): Promise<Payment[]> {
  * @returns A promise that resolves when the payment status is updated.
  */
 export async function updatePaymentStatus(paymentId: string, status: PaymentStatus): Promise<void> {
-  // TODO: Implement this by calling an API.
-  // This is a mock implementation, update your actual data source
-  console.log(`Updating payment ${paymentId} to status ${status}`);
-  // Example: find payment in a mock list and update its status
+  // TODO: Implement this by calling an API in a real application.
+  // For mock data, we call the function from lib/raffles.ts to update mockTickets array.
+  console.log(`Updating payment ${paymentId} to status ${status} via mock service.`);
+  const success = await updateMockTicketPaymentStatus(paymentId, status);
+  if (!success) {
+    console.warn(`Mock payment with ID ${paymentId} not found for status update.`);
+  }
 }
-

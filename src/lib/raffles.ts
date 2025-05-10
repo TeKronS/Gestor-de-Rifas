@@ -33,9 +33,13 @@ let mockRaffles: Raffle[] = [
 ];
 
 let mockTickets: Ticket[] = [
-    { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed' },
-    { id: 'ticket2', raffleId: 'raffle1', ticketNumber: '002', buyerName: 'Luis Gómez', buyerId: 'V-87654321', purchaseDate: new Date(), paymentStatus: 'pending' },
-    { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed' },
+    { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket1' },
+    { id: 'ticket2', raffleId: 'raffle1', ticketNumber: '002', buyerName: 'Luis Gómez', buyerId: 'V-87654321', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-ticket2' },
+    { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket3' },
+    { id: 'ticket-pending1', raffleId: 'raffle1', ticketNumber: '003', buyerName: 'Maria Fernanda', buyerId: 'V-23456789', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'pending', paymentId: 'pay-pending1' },
+    { id: 'ticket-pending2', raffleId: 'raffle1', ticketNumber: '004', buyerName: 'Pedro Jimenez', buyerId: 'V-34567890', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 0)), paymentStatus: 'pending', paymentId: 'pay-pending2' },
+    { id: 'ticket-pending3', raffleId: 'raffle2', ticketNumber: '0002', buyerName: 'Laura Antonelli', buyerId: 'V-45678901', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-pending3' },
+
 ];
 
 
@@ -107,7 +111,7 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
       amount: mockRaffles.find(r => r.id === raffleId)?.price || 0,
       paymentDate: t.purchaseDate,
       status: t.paymentStatus,
-      referenceNumber: `REF-${t.ticketNumber}`
+      referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}` // Made reference more unique
     }));
 
   if (status) {
@@ -131,4 +135,18 @@ export async function updateRaffleTicketSold(raffleId: string, ticketsSoldIncrem
       }
     }, 100);
   });
+}
+
+export async function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean> {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            const ticketIndex = mockTickets.findIndex(t => (t.paymentId || `payment-${t.id}`) === paymentId);
+            if (ticketIndex !== -1) {
+                mockTickets[ticketIndex].paymentStatus = newStatus;
+                resolve(true);
+            } else {
+                resolve(false);
+            }
+        }, 100);
+    });
 }
