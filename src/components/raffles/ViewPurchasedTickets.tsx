@@ -11,22 +11,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Search, UserCircle, CalendarCheck, Tag, AlertCircle, Ticket as TicketIcon } from 'lucide-react';
+import { Search, UserCircle, AlertCircle, Ticket as TicketIcon, Tag } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ViewPurchasedTicketsProps {
   raffleId: string;
 }
-
-const paymentStatusDisplay: Record<Ticket['paymentStatus'], { label: string, colorClass: string }> = {
-  pending: { label: "Pendiente", colorClass: "bg-yellow-500 text-yellow-foreground" },
-  confirmed: { label: "Confirmado", colorClass: "bg-green-500 text-green-foreground" },
-  late: { label: "Tardío", colorClass: "bg-orange-500 text-orange-foreground" },
-  invalid_date: { label: "Fecha Inválida", colorClass: "bg-red-500 text-red-foreground" },
-  invalid_amount: { label: "Monto Inválido", colorClass: "bg-red-600 text-red-foreground" },
-  null_reference: { label: "Ref. Nula", colorClass: "bg-purple-500 text-purple-foreground" },
-};
-
 
 export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsProps) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -135,8 +125,6 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
                   <TableHead><Tag className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
                   <TableHead><UserCircle className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
                   <TableHead>Cédula</TableHead>
-                  <TableHead><CalendarCheck className="h-4 w-4 inline mr-1"/>Fecha Compra</TableHead>
-                  <TableHead>Estado Pago</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -145,12 +133,6 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
                     <TableCell className="font-medium">{ticket.ticketNumber}</TableCell>
                     <TableCell>{ticket.buyerName}</TableCell>
                     <TableCell>{ticket.buyerId}</TableCell>
-                    <TableCell>{format(new Date(ticket.purchaseDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
-                    <TableCell>
-                       <Badge className={`${paymentStatusDisplay[ticket.paymentStatus].colorClass} whitespace-nowrap`}>
-                         {paymentStatusDisplay[ticket.paymentStatus].label}
-                       </Badge>
-                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
