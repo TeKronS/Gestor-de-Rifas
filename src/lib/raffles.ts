@@ -7,6 +7,7 @@ let mockRaffles: Raffle[] = [
     title: 'Gran Rifa de Verano',
     ticketQuantity: 999,
     price: 10,
+    minTicketsPerPurchase: 1,
     closeDate: new Date(new Date().setDate(new Date().getDate() + 30)), // 30 days from now
     prizes: [
       { id: 'prize1-1', raffleId: 'raffle1', name: 'Smart TV 55"', brand: 'Samsung', model: 'QLED Q80C', serial: 'SN123456789' },
@@ -21,6 +22,7 @@ let mockRaffles: Raffle[] = [
     title: 'Rifa Especial de Aniversario',
     ticketQuantity: 9999,
     price: 5,
+    minTicketsPerPurchase: 2,
     prizes: [
       { id: 'prize2-1', raffleId: 'raffle2', name: 'Laptop Gamer', brand: 'ASUS', model: 'ROG Strix G16', serial: 'SN987654321' },
       { id: 'prize2-2', raffleId: 'raffle2', name: 'Consola de Videojuegos', brand: 'Sony', model: 'PlayStation 5' },
@@ -52,6 +54,7 @@ export async function createRaffle(formData: RaffleFormData): Promise<Raffle> {
         prizes: newPrizes,
         createdAt: new Date(),
         ticketsSold: 0,
+        minTicketsPerPurchase: formData.minTicketsPerPurchase || 1, // ensure default if somehow undefined
       };
       mockRaffles = [newRaffle, ...mockRaffles];
       resolve(newRaffle);

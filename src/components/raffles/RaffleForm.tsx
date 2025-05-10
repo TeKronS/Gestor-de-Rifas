@@ -1,3 +1,4 @@
+
 "use client";
 
 import type React from 'react';
@@ -15,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks } from 'lucide-react';
 import type { RaffleFormData, PrizeFormData } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -33,6 +34,7 @@ const raffleFormSchema = z.object({
     z.literal(9999),
   ]),
   price: z.coerce.number().positive({ message: 'El precio debe ser un número positivo.' }),
+  minTicketsPerPurchase: z.coerce.number().int().positive({ message: 'La cantidad mínima de tickets por compra debe ser un número entero positivo.' }).min(1, {message: 'La cantidad mínima debe ser al menos 1.'}),
   closeDate: z.date().optional(),
   prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
 });
@@ -52,6 +54,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
       title: '',
       ticketQuantity: 999,
       price: 0,
+      minTicketsPerPurchase: 1,
       prizes: [{ name: '', brand: '', model: '', serial: '' }],
     },
   });
@@ -62,6 +65,13 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
   });
 
   const handleFormSubmit = async (data: RaffleFormData) => {
+    if (data.minTicketsPerPurchase > data.ticketQuantity) {
+        form.setError("minTicketsPerPurchase", {
+            type: "manual",
+            message: "La cantidad mínima por compra no puede ser mayor a la cantidad total de tickets."
+        });
+        return;
+    }
     await onSubmit(data);
   };
 
@@ -130,6 +140,23 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 )}
               />
             </div>
+            
+            <FormField
+              control={form.control}
+              name="minTicketsPerPurchase"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mínimo de Tickets por Compra *</FormLabel>
+                  <div className="relative">
+                    <ListChecks className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <FormControl>
+                      <Input type="number" placeholder="Ej: 1" {...field} className="pl-10"/>
+                    </FormControl>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

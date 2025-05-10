@@ -20,6 +20,7 @@ export interface Raffle {
   title: string;
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
+  minTicketsPerPurchase: number; // Minimum tickets a person can buy
   closeDate?: Date;
   prizes: Prize[];
   createdAt: Date;
@@ -48,6 +49,7 @@ export interface RaffleFormData {
   title: string;
   ticketQuantity: Raffle['ticketQuantity'];
   price: number;
+  minTicketsPerPurchase: number;
   closeDate?: Date;
   prizes: PrizeFormData[];
 }
