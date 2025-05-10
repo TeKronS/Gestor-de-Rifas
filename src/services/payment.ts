@@ -1,7 +1,7 @@
 /**
  * Represents a payment status.
  */
-export type PaymentStatus = "pending" | "late" | "confirmed" | "invalid_date" | "invalid_amount" | "null_reference";
+export type PaymentStatus = "pending" | "late" | "confirmed" | "invalid_date" | "invalid_amount" | "null_reference" | "rejected";
 
 /**
  * Represents payment information for a raffle ticket.
@@ -70,5 +70,8 @@ export async function getPayments(status: PaymentStatus): Promise<Payment[]> {
  */
 export async function updatePaymentStatus(paymentId: string, status: PaymentStatus): Promise<void> {
   // TODO: Implement this by calling an API.
+  // This is a mock implementation, update your actual data source
   console.log(`Updating payment ${paymentId} to status ${status}`);
+  // Example: find payment in a mock list and update its status
 }
+
