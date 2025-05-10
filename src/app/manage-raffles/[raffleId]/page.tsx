@@ -144,13 +144,22 @@ export default function RaffleDetailsPage() {
             
             <Tabs defaultValue="tickets" className="w-full">
               <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 mb-4 bg-primary/10 h-auto">
-                <TabsTrigger value="tickets" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                <TabsTrigger 
+                  value="tickets" 
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2 hover:bg-primary/80 hover:text-primary-foreground transition-colors duration-150"
+                >
                   <Users className="mr-2 h-5 w-5 flex-shrink-0" /> Tickets Comprados
                 </TabsTrigger>
-                <TabsTrigger value="payments" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                <TabsTrigger 
+                  value="payments" 
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2 hover:bg-primary/80 hover:text-primary-foreground transition-colors duration-150"
+                >
                   <CreditCard className="mr-2 h-5 w-5 flex-shrink-0" /> Gestionar Pagos
                 </TabsTrigger>
-                <TabsTrigger value="prizes" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2">
+                <TabsTrigger 
+                  value="prizes" 
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md whitespace-normal h-auto py-2 hover:bg-primary/80 hover:text-primary-foreground transition-colors duration-150"
+                >
                   <Gift className="mr-2 h-5 w-5 flex-shrink-0" /> Lista de Premios
                 </TabsTrigger>
               </TabsList>
