@@ -136,7 +136,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         );
     } else {
         content = (
-            <React.Fragment>
+            <>
               <div className="overflow-x-auto">
                 <Table>
                     <TableHeader>
@@ -208,7 +208,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     </TableBody>
                 </Table>
               </div>
-            </React.Fragment>
+            </>
         );
     }
     return content;
