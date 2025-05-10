@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -141,25 +142,25 @@ export default function RaffleDetailsPage() {
               </div>
             </div>
             
-            <Tabs defaultValue="payments" className="w-full">
+            <Tabs defaultValue="tickets" className="w-full">
               <TabsList className="grid w-full grid-cols-3 mb-4 bg-primary/10">
-                <TabsTrigger value="payments" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
-                  <CreditCard className="mr-2 h-5 w-5" /> Gestionar Pagos
-                </TabsTrigger>
                 <TabsTrigger value="tickets" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
                   <Users className="mr-2 h-5 w-5" /> Tickets Comprados
+                </TabsTrigger>
+                <TabsTrigger value="payments" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
+                  <CreditCard className="mr-2 h-5 w-5" /> Gestionar Pagos
                 </TabsTrigger>
                 <TabsTrigger value="prizes" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
                   <Gift className="mr-2 h-5 w-5" /> Lista de Premios
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="payments">
-                <ManagePayments raffleId={raffleId} />
-              </TabsContent>
-
               <TabsContent value="tickets">
                 <ViewPurchasedTickets raffleId={raffleId} />
+              </TabsContent>
+
+              <TabsContent value="payments">
+                <ManagePayments raffleId={raffleId} />
               </TabsContent>
 
               <TabsContent value="prizes">
@@ -213,3 +214,4 @@ export default function RaffleDetailsPage() {
     </ProtectedRoute>
   );
 }
+
