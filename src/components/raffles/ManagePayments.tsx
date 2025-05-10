@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ManagePaymentsProps {
@@ -74,6 +74,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
   };
 
+  const handleCopyReference = (referenceNumber: string | undefined) => {
+    if (referenceNumber) {
+      navigator.clipboard.writeText(referenceNumber)
+        .then(() => {
+          toast({ title: "Copiado", description: "Número de referencia copiado al portapapeles." });
+        })
+        .catch(err => {
+          console.error("Error al copiar referencia:", err);
+          toast({ title: "Error", description: "No se pudo copiar el número de referencia.", variant: "destructive" });
+        });
+    }
+  };
+
   const renderPaymentContent = () => {
     if (isLoading) {
       return (
@@ -106,7 +119,22 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             {payments.map((payment) => (
                 <Card key={payment.paymentId} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
                 <CardHeader>
-                    <CardTitle className="text-lg break-all">Ref: {payment.referenceNumber || 'N/A'}</CardTitle>
+                    <div className="flex justify-between items-start">
+                        <CardTitle className="text-lg break-all">
+                            Ref: {payment.referenceNumber || 'N/A'}
+                        </CardTitle>
+                        {payment.referenceNumber && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="p-1 h-auto"
+                                onClick={() => handleCopyReference(payment.referenceNumber)}
+                                title="Copiar referencia"
+                            >
+                                <Copy className="h-4 w-4 text-muted-foreground hover:text-primary" />
+                            </Button>
+                        )}
+                    </div>
                     <CardDescription>
                        Estado: Pago Pendiente
                     </CardDescription>
@@ -251,4 +279,3 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
-
