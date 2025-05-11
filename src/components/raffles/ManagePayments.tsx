@@ -63,11 +63,21 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | null>(null);
 
 
-  const fetchPayments = useCallback(async (status: PaymentStatus) => {
+  const fetchPayments = useCallback(async (statusToFilterBy: PaymentStatus) => {
     setIsLoading(true);
     try {
-      const data = await getPaymentsForRaffle(raffleId, status) as Payment[];
-      setPayments(data);
+      let fetchedPayments: Payment[] = [];
+      if (statusToFilterBy === 'rejected') {
+        // When "Rechazados" is selected, fetch all types of rejected/problematic payments
+        const rejectionStatuses: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
+        const promises = rejectionStatuses.map(s => getPaymentsForRaffle(raffleId, s) as Promise<Payment[]>);
+        const results = await Promise.all(promises);
+        fetchedPayments = results.flat().sort((a,b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()); // Sort by date, newest first
+      } else {
+        // Fetch for a single specific status (e.g., 'pending', 'confirmed', 'late', etc.)
+        fetchedPayments = await getPaymentsForRaffle(raffleId, statusToFilterBy) as Payment[];
+      }
+      setPayments(fetchedPayments);
     } catch (error) {
       console.error("Error fetching payments:", error);
       toast({ title: "Error", description: "No se pudieron cargar los pagos.", variant: "destructive" });
@@ -218,7 +228,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         );
     }
     
-    // Default case (other statuses, including rejected)
+    // Default case (other statuses, including 'rejected' which now shows multiple types)
     return (
       <div className="overflow-x-auto">
         <Table>
@@ -232,7 +242,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
               <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
               <TableHead>Estado Actual</TableHead>
-              {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && <TableHead className="text-right">Acciones</TableHead>}
+              {selectedStatus !== 'confirmed' && <TableHead className="text-right">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -251,8 +261,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     {paymentStatusConfig[payment.status]?.label || payment.status}
                   </Badge>
                 </TableCell>
-                {selectedStatus !== 'confirmed' && selectedStatus !== 'rejected' && (
+                {selectedStatus !== 'confirmed' && ( // Show actions unless it's the 'confirmed' filter
                   <TableCell className="text-right space-x-1">
+                    {/* Show actions only if the payment itself is not confirmed or already generically rejected */}
                     {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
                       <>
                         <Button
