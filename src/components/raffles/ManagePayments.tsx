@@ -165,7 +165,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         )}
                     </div>
                     <CardDescription>
-                       Estado: Pago Pendiente
+                       Fecha: {format(new Date(payment.paymentDate), "PPP p", { locale: es })}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-grow space-y-2">
