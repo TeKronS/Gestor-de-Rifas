@@ -273,14 +273,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-xs text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
-                          onClick={() => openRejectionDialog(payment.paymentId)}
-                        >
-                          <XCircle className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Rechazar</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
                           className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600"
                           onClick={() => openConfirmDialog(payment)}
                         >
