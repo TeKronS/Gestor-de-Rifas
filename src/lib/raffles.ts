@@ -36,10 +36,16 @@ let mockTickets: Ticket[] = [
     { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket1' },
     { id: 'ticket2', raffleId: 'raffle1', ticketNumber: '002', buyerName: 'Luis Gómez', buyerId: 'V-87654321', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-ticket2' },
     { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket3' },
-    { id: 'ticket-pending1', raffleId: 'raffle1', ticketNumber: '003', buyerName: 'Maria Fernanda', buyerId: 'V-23456789', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'pending', paymentId: 'pay-pending1' },
-    { id: 'ticket-pending2', raffleId: 'raffle1', ticketNumber: '004', buyerName: 'Pedro Jimenez', buyerId: 'V-34567890', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 0)), paymentStatus: 'pending', paymentId: 'pay-pending2' },
-    { id: 'ticket-pending3', raffleId: 'raffle2', ticketNumber: '0002', buyerName: 'Laura Antonelli', buyerId: 'V-45678901', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-pending3' },
-
+    { id: 'ticket-pending1', raffleId: 'raffle1', ticketNumber: '003', buyerName: 'Maria Fernanda Lopez', buyerId: 'V-23456789', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'pending', paymentId: 'pay-pending1' },
+    { id: 'ticket-pending2', raffleId: 'raffle1', ticketNumber: '004', buyerName: 'Pedro Jimenez Silva', buyerId: 'V-34567890', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 0)), paymentStatus: 'pending', paymentId: 'pay-pending2' },
+    { id: 'ticket-pending3', raffleId: 'raffle2', ticketNumber: '0002', buyerName: 'Laura Antonelli Rossi', buyerId: 'V-45678901', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-pending3' },
+    // Rejected payments for raffle1
+    { id: 'ticket-rejected1', raffleId: 'raffle1', ticketNumber: '101', buyerName: 'Rechazado Uno', buyerId: 'V-11111111', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 3)), paymentStatus: 'rejected', paymentId: 'pay-rejected1' },
+    { id: 'ticket-late1', raffleId: 'raffle1', ticketNumber: '102', buyerName: 'Tardío Uno', buyerId: 'V-22222222', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'late', paymentId: 'pay-late1' },
+    { id: 'ticket-invalidamount1', raffleId: 'raffle1', ticketNumber: '103', buyerName: 'Monto Inválido Uno', buyerId: 'V-33333333', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 5)), paymentStatus: 'invalid_amount', paymentId: 'pay-invalidamount1' },
+    // Rejected payments for raffle2
+    { id: 'ticket-invaliddate1', raffleId: 'raffle2', ticketNumber: '2001', buyerName: 'Fecha Inválida Uno', buyerId: 'E-44444444', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'invalid_date', paymentId: 'pay-invaliddate1' },
+    { id: 'ticket-nullref1', raffleId: 'raffle2', ticketNumber: '2002', buyerName: 'Referencia Nula Uno', buyerId: 'E-55555555', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'null_reference', paymentId: 'pay-nullref1' },
 ];
 
 
@@ -103,21 +109,21 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
 export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<Payment[]> {
   const raffle = mockRaffles.find(r => r.id === raffleId);
   
-  let payments = mockTickets
+  let payments: Payment[] = mockTickets
     .filter(t => t.raffleId === raffleId)
     .map(t => {
-      // For mock data, assume ticketQuantity for a payment is the raffle's minTicketsPerPurchase.
-      // A real system would store the actual quantity with the payment.
       const ticketQuantityForPayment = raffle ? raffle.minTicketsPerPurchase : 1;
       
       return {
         paymentId: t.paymentId || `payment-${t.id}`,
-        ticketNumber: t.ticketNumber, // Still keep ticketNumber for other views/data integrity
+        ticketNumber: t.ticketNumber, 
         ticketQuantity: ticketQuantityForPayment,
-        amount: (raffle?.price || 0) * ticketQuantityForPayment, // Amount should reflect quantity
+        amount: (raffle?.price || 0) * ticketQuantityForPayment,
         paymentDate: t.purchaseDate,
         status: t.paymentStatus,
-        referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}`
+        referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}`,
+        buyerName: t.buyerName,
+        buyerId: t.buyerId,
       };
     });
 
@@ -157,3 +163,4 @@ export async function updateMockTicketPaymentStatus(paymentId: string, newStatus
         }, 100);
     });
 }
+

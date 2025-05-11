@@ -37,6 +37,14 @@ export interface Payment {
    * The reference number for the payment.
    */
   referenceNumber?: string;
+  /**
+   * The name of the buyer.
+   */
+  buyerName?: string;
+  /**
+   * The ID (e.g., Cédula) of the buyer.
+   */
+  buyerId?: string;
 }
 
 // Import the mock update function from raffles.ts
@@ -73,3 +81,4 @@ export async function updatePaymentStatus(paymentId: string, status: PaymentStat
     console.warn(`Mock payment with ID ${paymentId} not found for status update.`);
   }
 }
+
