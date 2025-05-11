@@ -234,39 +234,39 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              {selectedStatus !== 'rejected' && <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
-              <TableHead><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
-              <TableHead><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
-              <TableHead><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
-              <TableHead><Mail className="h-4 w-4 inline mr-1"/>Correo</TableHead>
-              <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
-              <TableHead><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
-              <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
-              <TableHead><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
-              <TableHead>Estado Actual</TableHead>
-              {selectedStatus !== 'confirmed' && <TableHead className="text-right">Acciones</TableHead>}
+              {selectedStatus !== 'rejected' && <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
+              <TableHead className="text-center"><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
+              <TableHead className="text-center"><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
+              <TableHead className="text-center"><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
+              <TableHead className="text-center"><Mail className="h-4 w-4 inline mr-1"/>Correo</TableHead>
+              <TableHead className="text-center"><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
+              <TableHead className="text-center"><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
+              <TableHead className="text-center"><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
+              <TableHead className="text-center"><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
+              <TableHead className="text-center">Estado Actual</TableHead>
+              {selectedStatus !== 'confirmed' && <TableHead className="text-center">Acciones</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {payments.map((payment) => (
               <TableRow key={payment.paymentId}>
-                {selectedStatus !== 'rejected' && <TableCell className="font-medium">{payment.ticketNumber}</TableCell>}
-                <TableCell>{payment.buyerName || 'N/A'}</TableCell>
-                <TableCell>{payment.buyerId || 'N/A'}</TableCell>
-                <TableCell>{payment.buyerPhoneNumber || 'N/A'}</TableCell>
-                <TableCell>{payment.buyerEmail || 'N/A'}</TableCell>
-                <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
-                <TableCell>{payment.ticketQuantity || 'N/A'}</TableCell>
-                <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
-                <TableCell>{payment.referenceNumber || 'N/A'}</TableCell>
-                <TableCell>
+                {selectedStatus !== 'rejected' && <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>}
+                <TableCell className="text-center">{payment.buyerName || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.buyerId || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.buyerPhoneNumber || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.buyerEmail || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.amount.toFixed(2)} Bs.</TableCell>
+                <TableCell className="text-center">{payment.ticketQuantity || 'N/A'}</TableCell>
+                <TableCell className="text-center">{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
+                <TableCell className="text-center">{payment.referenceNumber || 'N/A'}</TableCell>
+                <TableCell className="text-center">
                   <Badge variant={paymentStatusConfig[payment.status]?.variant || "default"} className="whitespace-nowrap">
                     {paymentStatusConfig[payment.status]?.icon && React.createElement(paymentStatusConfig[payment.status].icon, { className: "h-3.5 w-3.5 mr-1.5" })}
                     {paymentStatusConfig[payment.status]?.label || payment.status}
                   </Badge>
                 </TableCell>
                 {selectedStatus !== 'confirmed' && ( // Show actions unless it's the 'confirmed' filter
-                  <TableCell className="text-right space-x-2">
+                  <TableCell className="text-center space-x-2">
                     {/* Show actions only if the payment itself is not confirmed or already generically rejected */}
                     {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
                       <>
