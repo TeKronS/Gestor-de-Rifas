@@ -266,14 +266,14 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </Badge>
                 </TableCell>
                 {selectedStatus !== 'confirmed' && ( // Show actions unless it's the 'confirmed' filter
-                  <TableCell className="text-right space-x-1">
+                  <TableCell className="text-right space-x-2">
                     {/* Show actions only if the payment itself is not confirmed or already generically rejected */}
                     {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
                       <>
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600"
+                          className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600 md:w-[130px]"
                           onClick={() => openConfirmDialog(payment)}
                         >
                           <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
