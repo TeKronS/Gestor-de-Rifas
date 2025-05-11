@@ -34,10 +34,10 @@ const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'pending', label: 'Pagos por Confirmar' },
   { value: 'confirmed', label: 'Confirmados' },
   { value: 'rejected', label: 'Rechazados' },
-  { value: 'late', label: 'Compra Tardía' },
-  { value: 'invalid_date', label: 'Fecha Inválida' },
-  { value: 'invalid_amount', label: 'Monto Inválido' },
-  { value: 'null_reference', label: 'Referencia Nula' },
+  { value: 'late', label: paymentStatusConfig.late.label },
+  { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
+  { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label },
+  { value: 'null_reference', label: paymentStatusConfig.null_reference.label },
 ];
 
 const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
@@ -234,7 +234,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
+              {selectedStatus !== 'rejected' && <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
               <TableHead><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
               <TableHead><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
               <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
@@ -248,7 +248,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <TableBody>
             {payments.map((payment) => (
               <TableRow key={payment.paymentId}>
-                <TableCell className="font-medium">{payment.ticketNumber}</TableCell>
+                {selectedStatus !== 'rejected' && <TableCell className="font-medium">{payment.ticketNumber}</TableCell>}
                 <TableCell>{payment.buyerName || 'N/A'}</TableCell>
                 <TableCell>{payment.buyerId || 'N/A'}</TableCell>
                 <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
