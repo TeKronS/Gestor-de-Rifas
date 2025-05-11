@@ -58,6 +58,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [paymentToRejectId, setPaymentToRejectId] = useState<string | null>(null);
   const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | null>(null);
 
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+  const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | null>(null);
+
 
   const fetchPayments = useCallback(async (status: PaymentStatus) => {
     setIsLoading(true);
@@ -100,6 +103,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsRejectionDialogOpen(false);
     setPaymentToRejectId(null);
     setSelectedRejectionReason(null);
+  };
+
+  const openConfirmDialog = (payment: Payment) => {
+    setPaymentToConfirm(payment);
+    setIsConfirmDialogOpen(true);
+  };
+
+  const handleConfirmPayment = () => {
+    if (paymentToConfirm) {
+      handleStatusChange(paymentToConfirm.paymentId, 'confirmed');
+    }
+    setIsConfirmDialogOpen(false);
+    setPaymentToConfirm(null);
   };
 
 
@@ -190,7 +206,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     <Button
                     size="sm"
                     className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white"
-                    onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
+                    onClick={() => openConfirmDialog(payment)}
                     >
                     <CheckCircle2 className="mr-2 h-4 w-4" /> Confirmar
                     </Button>
@@ -248,7 +264,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                                         size="sm"
                                         variant="outline"
                                         className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600"
-                                        onClick={() => handleStatusChange(payment.paymentId, 'confirmed')}
+                                        onClick={() => openConfirmDialog(payment)}
                                     >
                                         <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
                                     </Button>
@@ -357,6 +373,46 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             }}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmRejection} disabled={!selectedRejectionReason}>
               Confirmar Rechazo
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isConfirmDialogOpen} onOpenChange={setIsConfirmDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar Pago</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Está seguro de que desea confirmar este pago? Esta acción es irreversible.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {paymentToConfirm && (
+            <div className="py-4 space-y-2">
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Referencia:</span> 
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.referenceNumber || 'N/A'}</span>
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Cantidad Tickets:</span>
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.ticketQuantity || 'N/A'}</span>
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Monto:</span>
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.amount.toFixed(2)} Bs.</span>
+              </p>
+               <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Fecha:</span>
+                <span className="ml-2 p-1 bg-secondary rounded">{format(new Date(paymentToConfirm.paymentDate), "PPP p", { locale: es })}</span>
+              </p>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setIsConfirmDialogOpen(false);
+              setPaymentToConfirm(null);
+            }}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmPayment} className="bg-green-600 hover:bg-green-700 text-white">
+              Confirmar Pago
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
