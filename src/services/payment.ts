@@ -45,6 +45,14 @@ export interface Payment {
    * The ID (e.g., Cédula) of the buyer.
    */
   buyerId?: string;
+  /**
+   * The phone number of the buyer.
+   */
+  buyerPhoneNumber?: string;
+  /**
+   * The email of the buyer.
+   */
+  buyerEmail?: string;
 }
 
 // Import the mock update function from raffles.ts

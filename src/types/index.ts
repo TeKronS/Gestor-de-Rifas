@@ -36,6 +36,8 @@ export interface Ticket {
   purchaseDate: Date;
   paymentId?: string; // Link to payment
   paymentStatus: PaymentStatus;
+  buyerPhoneNumber?: string;
+  buyerEmail?: string;
 }
 
 // For form handling

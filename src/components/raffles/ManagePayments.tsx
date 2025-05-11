@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ManagePaymentsProps {
@@ -33,7 +33,7 @@ const paymentStatusConfig: Record<PaymentStatus, { label: string; icon: ElementT
 const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'pending', label: 'Pagos por Confirmar' },
   { value: 'confirmed', label: 'Confirmados' },
-  { value: 'rejected', label: 'Rechazados' },
+  { value: 'rejected', label: 'Rechazados (Todos)' }, // Changed label for clarity
   { value: 'late', label: paymentStatusConfig.late.label },
   { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
   { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label },
@@ -68,13 +68,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       let fetchedPayments: Payment[] = [];
       if (statusToFilterBy === 'rejected') {
-        // When "Rechazados" is selected, fetch all types of rejected/problematic payments
+        // When "Rechazados (Todos)" is selected, fetch all types of rejected/problematic payments
         const rejectionStatuses: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
         const promises = rejectionStatuses.map(s => getPaymentsForRaffle(raffleId, s) as Promise<Payment[]>);
         const results = await Promise.all(promises);
         fetchedPayments = results.flat().sort((a,b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()); // Sort by date, newest first
       } else {
-        // Fetch for a single specific status (e.g., 'pending', 'confirmed', 'late', etc.)
+        // Fetch for a single specific status (e.g., 'pending', 'confirmed')
         fetchedPayments = await getPaymentsForRaffle(raffleId, statusToFilterBy) as Payment[];
       }
       setPayments(fetchedPayments);
@@ -237,6 +237,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               {selectedStatus !== 'rejected' && <TableHead><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
               <TableHead><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
               <TableHead><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
+              <TableHead><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
+              <TableHead><Mail className="h-4 w-4 inline mr-1"/>Correo</TableHead>
               <TableHead><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
               <TableHead><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
               <TableHead><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
@@ -251,6 +253,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 {selectedStatus !== 'rejected' && <TableCell className="font-medium">{payment.ticketNumber}</TableCell>}
                 <TableCell>{payment.buyerName || 'N/A'}</TableCell>
                 <TableCell>{payment.buyerId || 'N/A'}</TableCell>
+                <TableCell>{payment.buyerPhoneNumber || 'N/A'}</TableCell>
+                <TableCell>{payment.buyerEmail || 'N/A'}</TableCell>
                 <TableCell>{payment.amount.toFixed(2)} Bs.</TableCell>
                 <TableCell>{payment.ticketQuantity || 'N/A'}</TableCell>
                 <TableCell>{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
