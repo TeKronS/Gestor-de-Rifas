@@ -290,18 +290,34 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         <CardDescription>Seleccione un estado para ver y gestionar los pagos correspondientes.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-2 md:gap-3">
-          {paymentStatusOptions.map(opt => (
+        <div className="space-y-2 md:space-y-3">
+          {/* Pagos por Confirmar - Full Width */}
+          {paymentStatusOptions.filter(opt => opt.value === 'pending').map(opt => (
             <Button
               key={opt.value}
               variant={selectedStatus === opt.value ? "default" : "outline"}
               onClick={() => setSelectedStatus(opt.value)}
-              className={`w-full text-xs md:text-sm py-2 px-1 h-auto min-h-[40px] ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
+              className={`w-full text-sm py-2.5 px-2 h-auto min-h-[44px] ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
             >
-              {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-4 w-4 mr-1.5 hidden sm:inline-block" })}
+              {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-5 w-5 mr-2" })}
               <span className="truncate">{opt.label}</span>
             </Button>
           ))}
+          
+          {/* Other buttons in two rows of three */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-3">
+            {paymentStatusOptions.filter(opt => opt.value !== 'pending').map(opt => (
+              <Button
+                key={opt.value}
+                variant={selectedStatus === opt.value ? "default" : "outline"}
+                onClick={() => setSelectedStatus(opt.value)}
+                className={`w-full text-xs md:text-sm py-2 px-1 h-auto min-h-[40px] ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
+              >
+                {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-4 w-4 mr-1.5 hidden sm:inline-block" })}
+                <span className="truncate">{opt.label}</span>
+              </Button>
+            ))}
+          </div>
         </div>
         {renderPaymentContent()}
       </CardContent>
@@ -348,3 +364,4 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
