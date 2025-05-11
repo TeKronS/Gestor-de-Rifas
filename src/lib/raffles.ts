@@ -41,11 +41,14 @@ let mockTickets: Ticket[] = [
     { id: 'ticket-pending3', raffleId: 'raffle2', ticketNumber: '0002', buyerName: 'Laura Antonelli Rossi', buyerId: 'V-45678901', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'pending', paymentId: 'pay-pending3', buyerPhoneNumber: '0412-7897897', buyerEmail: 'laura.antonelli@example.com' },
     // Rejected payments for raffle1
     { id: 'ticket-rejected1', raffleId: 'raffle1', ticketNumber: '101', buyerName: 'Rechazado Uno', buyerId: 'V-11111111', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 3)), paymentStatus: 'rejected', paymentId: 'pay-rejected1', buyerPhoneNumber: '0412-1234567', buyerEmail: 'rechazado1@example.com' },
-    { id: 'ticket-late1', raffleId: 'raffle1', ticketNumber: '102', buyerName: 'Tardío Uno', buyerId: 'V-22222222', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'late', paymentId: 'pay-late1', buyerPhoneNumber: '0416-2345678', buyerEmail: 'tardiouno@example.com' },
-    { id: 'ticket-invalidamount1', raffleId: 'raffle1', ticketNumber: '103', buyerName: 'Monto Inválido Uno', buyerId: 'V-33333333', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 5)), paymentStatus: 'invalid_amount', paymentId: 'pay-invalidamount1', buyerPhoneNumber: '0424-3456789', buyerEmail: 'monto.invalido@example.com' },
+    { id: 'ticket-late1-raffle1', raffleId: 'raffle1', ticketNumber: '102', buyerName: 'Tardío Rifa Uno', buyerId: 'V-22222222', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'late', paymentId: 'pay-late1-raffle1', buyerPhoneNumber: '0416-2345678', buyerEmail: 'tardio.raffle1@example.com' },
+    { id: 'ticket-invalidamount1-raffle1', raffleId: 'raffle1', ticketNumber: '103', buyerName: 'Monto Inválido Rifa Uno', buyerId: 'V-33333333', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 5)), paymentStatus: 'invalid_amount', paymentId: 'pay-invalidamount1-raffle1', buyerPhoneNumber: '0424-3456789', buyerEmail: 'monto.invalido.raffle1@example.com' },
+    
     // Rejected payments for raffle2
-    { id: 'ticket-invaliddate1', raffleId: 'raffle2', ticketNumber: '2001', buyerName: 'Fecha Inválida Uno', buyerId: 'E-44444444', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'invalid_date', paymentId: 'pay-invaliddate1', buyerPhoneNumber: '0412-5678901', buyerEmail: 'fecha.invalida@example.com' },
-    { id: 'ticket-nullref1', raffleId: 'raffle2', ticketNumber: '2002', buyerName: 'Referencia Nula Uno', buyerId: 'E-55555555', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'null_reference', paymentId: 'pay-nullref1', buyerPhoneNumber: '0416-6789012', buyerEmail: 'referencia.nula@example.com' },
+    { id: 'ticket-invaliddate1-raffle2', raffleId: 'raffle2', ticketNumber: '2001', buyerName: 'Fecha Inválida Rifa Dos', buyerId: 'E-44444444', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 2)), paymentStatus: 'invalid_date', paymentId: 'pay-invaliddate1-raffle2', buyerPhoneNumber: '0412-5678901', buyerEmail: 'fecha.invalida.raffle2@example.com' },
+    { id: 'ticket-nullref1-raffle2', raffleId: 'raffle2', ticketNumber: '2002', buyerName: 'Referencia Nula Rifa Dos', buyerId: 'E-55555555', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 1)), paymentStatus: 'null_reference', paymentId: 'pay-nullref1-raffle2', buyerPhoneNumber: '0416-6789012', buyerEmail: 'referencia.nula.raffle2@example.com' },
+    { id: 'ticket-late2-raffle2', raffleId: 'raffle2', ticketNumber: '2003', buyerName: 'Compra Tardía Rifa Dos', buyerId: 'E-66666666', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 3)), paymentStatus: 'late', paymentId: 'pay-late2-raffle2', buyerPhoneNumber: '0426-7890123', buyerEmail: 'tardio.raffle2@example.com' },
+    { id: 'ticket-invalidamount2-raffle2', raffleId: 'raffle2', ticketNumber: '2004', buyerName: 'Monto Inválido Rifa Dos', buyerId: 'E-77777777', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'invalid_amount', paymentId: 'pay-invalidamount2-raffle2', buyerPhoneNumber: '0414-8901234', buyerEmail: 'monto.invalido.raffle2@example.com' },
 ];
 
 
@@ -112,7 +115,9 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
   let payments: Payment[] = mockTickets
     .filter(t => t.raffleId === raffleId)
     .map(t => {
-      const ticketQuantityForPayment = raffle ? raffle.minTicketsPerPurchase : 1;
+      const ticketQuantityForPayment = t.paymentStatus === 'pending' // For pending, use actual quantity if available
+                                      ? (mockRaffles.find(r => r.id === t.raffleId)?.minTicketsPerPurchase || 1) // Fallback logic
+                                      : (raffle?.minTicketsPerPurchase || 1); // For other statuses, default to min or 1
       
       return {
         paymentId: t.paymentId || `payment-${t.id}`,
