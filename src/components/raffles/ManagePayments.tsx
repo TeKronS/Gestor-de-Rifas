@@ -15,6 +15,7 @@ import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 interface ManagePaymentsProps {
   raffleId: string;
@@ -25,7 +26,7 @@ const paymentStatusConfig: Record<PaymentStatus, { label: string; icon: ElementT
   late: { label: "Compra Tardía", icon: FileWarning, color: "bg-orange-500", variant: "secondary" },
   confirmed: { label: "Confirmado", icon: CheckCircle2, color: "bg-green-500", variant: "default" },
   invalid_date: { label: "Fecha Inválida", icon: CalendarDays, color: "bg-red-500", variant: "destructive" },
-  invalid_amount: { label: "Monto Inválido", icon: DollarSign, color: "bg-red-600", variant: "destructive" },
+  invalid_amount: { label: "Monto Inválido", icon: DollarSign, color: "bg-red-600", variant: "destructive" }, // color property is not directly used for badge bg
   null_reference: { label: "Referencia Nula", icon: HelpCircle, color: "bg-purple-500", variant: "outline" },
   rejected: { label: "Rechazado", icon: XCircle, color: "bg-red-700", variant: "destructive" },
 };
@@ -260,7 +261,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 <TableCell className="text-center">{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
                 <TableCell className="text-center">{payment.referenceNumber || 'N/A'}</TableCell>
                 <TableCell className="text-center">
-                  <Badge variant={paymentStatusConfig[payment.status]?.variant || "default"} className="whitespace-nowrap">
+                  <Badge 
+                    variant={paymentStatusConfig[payment.status]?.variant || "default"} 
+                    className={cn(
+                      "whitespace-nowrap",
+                      payment.status === 'invalid_amount' && "bg-purple-600 text-white hover:bg-purple-700 border-transparent"
+                    )}
+                  >
                     {paymentStatusConfig[payment.status]?.icon && React.createElement(paymentStatusConfig[payment.status].icon, { className: "h-3.5 w-3.5 mr-1.5" })}
                     {paymentStatusConfig[payment.status]?.label || payment.status}
                   </Badge>
