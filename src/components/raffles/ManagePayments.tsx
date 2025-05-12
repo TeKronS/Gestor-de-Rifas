@@ -63,6 +63,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | null>(null);
 
+  const statusesToHideTicketNumber: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
+
 
   const fetchPayments = useCallback(async (statusToFilterBy: PaymentStatus) => {
     setIsLoading(true);
@@ -235,7 +237,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              {selectedStatus !== 'rejected' && <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
+              {!statusesToHideTicketNumber.includes(selectedStatus) && <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>}
               <TableHead className="text-center"><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
               <TableHead className="text-center"><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
               <TableHead className="text-center"><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
@@ -251,7 +253,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <TableBody>
             {payments.map((payment) => (
               <TableRow key={payment.paymentId}>
-                {selectedStatus !== 'rejected' && <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>}
+                {!statusesToHideTicketNumber.includes(selectedStatus) && <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>}
                 <TableCell className="text-center">{payment.buyerName || 'N/A'}</TableCell>
                 <TableCell className="text-center">{payment.buyerId || 'N/A'}</TableCell>
                 <TableCell className="text-center">{payment.buyerPhoneNumber || 'N/A'}</TableCell>
