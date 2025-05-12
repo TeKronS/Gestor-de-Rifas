@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -62,6 +62,10 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | null>(null);
+
+  const [isUnconfirmDialogOpen, setIsUnconfirmDialogOpen] = useState(false);
+  const [paymentToUnconfirm, setPaymentToUnconfirm] = useState<Payment | null>(null);
+
 
   const statusesToHideTicketNumber: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
 
@@ -130,6 +134,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
     setIsConfirmDialogOpen(false);
     setPaymentToConfirm(null);
+  };
+
+  const openUnconfirmDialog = (payment: Payment) => {
+    setPaymentToUnconfirm(payment);
+    setIsUnconfirmDialogOpen(true);
+  };
+
+  const handleConfirmUnconfirmation = () => {
+    if (paymentToUnconfirm) {
+      handleStatusChange(paymentToUnconfirm.paymentId, 'pending');
+    }
+    setIsUnconfirmDialogOpen(false);
+    setPaymentToUnconfirm(null);
   };
 
 
@@ -247,13 +264,15 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <TableHead className="text-center"><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
               <TableHead className="text-center"><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
               <TableHead className="text-center">Estado Actual</TableHead>
-              {selectedStatus !== 'confirmed' && <TableHead className="text-center">Acciones</TableHead>}
+              <TableHead className="text-center">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {payments.map((payment) => (
               <TableRow key={payment.paymentId}>
-                {!statusesToHideTicketNumber.includes(selectedStatus) && <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>}
+                {!statusesToHideTicketNumber.includes(selectedStatus) && !statusesToHideTicketNumber.includes(payment.status) && <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>}
+                {(statusesToHideTicketNumber.includes(selectedStatus) || statusesToHideTicketNumber.includes(payment.status)) && selectedStatus !== 'pending' && <TableCell className="text-center">-</TableCell> }
+
                 <TableCell className="text-center">{payment.buyerName || 'N/A'}</TableCell>
                 <TableCell className="text-center">{payment.buyerId || 'N/A'}</TableCell>
                 <TableCell className="text-center">{payment.buyerPhoneNumber || 'N/A'}</TableCell>
@@ -274,40 +293,48 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     {paymentStatusConfig[payment.status]?.label || payment.status}
                   </Badge>
                 </TableCell>
-                {selectedStatus !== 'confirmed' && ( // Show actions unless it's the 'confirmed' filter
-                  <TableCell className="text-center space-x-2">
-                    {/* Show actions only if the payment itself is not confirmed or already generically rejected */}
-                    {payment.status !== 'confirmed' && payment.status !== 'rejected' && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600 md:w-[130px]"
-                          onClick={() => openConfirmDialog(payment)}
-                        >
-                          <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
-                        </Button>
-                        <Select
-                          onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}
-                          value={payment.status}
-                        >
-                          <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
-                            <SelectValue placeholder="Cambiar" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {paymentStatusOptions
-                              .filter(opt => opt.value !== 'pending' && opt.value !== 'confirmed' && opt.value !== 'rejected' && opt.value !== payment.status)
-                              .map(opt => (
-                                <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                  {opt.label}
-                                </SelectItem>
-                              ))}
-                          </SelectContent>
-                        </Select>
-                      </>
-                    )}
-                  </TableCell>
-                )}
+                <TableCell className="text-center space-x-2">
+                  {payment.status === 'confirmed' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs text-orange-600 hover:bg-orange-100 hover:text-orange-700 border-orange-500 hover:border-orange-600 md:w-[150px]"
+                      onClick={() => openUnconfirmDialog(payment)}
+                    >
+                      <Undo2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Revertir a Pendiente</span>
+                    </Button>
+                  ) : payment.status !== 'rejected' ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600 md:w-[130px]"
+                        onClick={() => openConfirmDialog(payment)}
+                      >
+                        <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
+                      </Button>
+                      <Select
+                        onValueChange={(newStatus: PaymentStatus) => handleStatusChange(payment.paymentId, newStatus)}
+                        value={payment.status} 
+                      >
+                        <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
+                          <SelectValue placeholder="Cambiar" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {rejectionReasonOptions 
+                            .filter(opt => opt.value !== payment.status && opt.value !== 'pending' && opt.value !== 'confirmed')
+                            .map(opt => (
+                              <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </>
+                  ) : (
+                     <span className="text-xs text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -430,6 +457,46 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             }}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmPayment} className="bg-green-600 hover:bg-green-700 text-white">
               Confirmar Pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isUnconfirmDialogOpen} onOpenChange={setIsUnconfirmDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revertir Confirmación de Pago</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Está seguro de que desea revertir este pago a "Pendiente"? 
+              El ticket asociado podría ser invalidado si no se vuelve a confirmar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {paymentToUnconfirm && (
+            <div className="py-4 space-y-2">
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Referencia:</span> 
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.referenceNumber || 'N/A'}</span>
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Comprador:</span>
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.buyerName || 'N/A'}</span>
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold text-muted-foreground">Monto:</span>
+                <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.amount.toFixed(2)} Bs.</span>
+              </p>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setIsUnconfirmDialogOpen(false);
+              setPaymentToUnconfirm(null);
+            }}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleConfirmUnconfirmation} 
+              className="bg-orange-600 hover:bg-orange-700 text-white" // Orange color for destructive-like action
+            >
+              Sí, Revertir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
