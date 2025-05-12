@@ -1,3 +1,4 @@
+
 "use client";
 
 import type React from 'react';
@@ -16,63 +17,59 @@ interface ViewPurchasedTicketsProps {
 }
 
 export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsProps) {
-  const [allTickets, setAllTickets] = useState<Ticket[]>([]); // Stores all tickets for the raffle
+  const [allConfirmedTickets, setAllConfirmedTickets] = useState<Ticket[]>([]); // Stores all CONFIRMED tickets for the raffle
   const [displayedTickets, setDisplayedTickets] = useState<Ticket[]>([]); // Tickets to show in the table
   const [searchTerm, setSearchTerm] = useState('');
-  // Tracks if the current display is a result of a specific search, and what number was searched.
   const [activeSearchQuery, setActiveSearchQuery] = useState<string | null>(null); 
   
-  const [isLoadingAllTickets, setIsLoadingAllTickets] = useState(true); // For initial load of all tickets
-  const [isSearchingSpecificTicket, setIsSearchingSpecificTicket] = useState(false); // For specific ticket search action
-  // User's general preference for list visibility, respected when not overridden by a search.
+  const [isLoadingAllTickets, setIsLoadingAllTickets] = useState(true); 
+  const [isSearchingSpecificTicket, setIsSearchingSpecificTicket] = useState(false); 
   const [userPrefersListVisible, setUserPrefersListVisible] = useState(false); 
 
   const { toast } = useToast();
 
-  const fetchAllTicketsData = useCallback(async () => {
+  const fetchAllConfirmedTicketsData = useCallback(async () => {
     if (!raffleId) return;
     setIsLoadingAllTickets(true);
     try {
       const data = await getTicketsByRaffleId(raffleId);
-      const sortedData = data.sort((a,b) => a.ticketNumber.localeCompare(b.ticketNumber, undefined, { numeric: true }));
-      setAllTickets(sortedData);
+      const confirmedTickets = data.filter(ticket => ticket.paymentStatus === 'confirmed');
+      const sortedData = confirmedTickets.sort((a,b) => a.ticketNumber.localeCompare(b.ticketNumber, undefined, { numeric: true }));
+      setAllConfirmedTickets(sortedData);
     } catch (error) {
-      console.error("Error fetching all tickets:", error);
-      toast({ title: "Error", description: "No se pudieron cargar los tickets.", variant: "destructive" });
-      setAllTickets([]); // Ensure it's an empty array on error
+      console.error("Error fetching confirmed tickets:", error);
+      toast({ title: "Error", description: "No se pudieron cargar los tickets confirmados.", variant: "destructive" });
+      setAllConfirmedTickets([]); 
     } finally {
       setIsLoadingAllTickets(false);
     }
   }, [raffleId, toast]);
 
   useEffect(() => {
-    fetchAllTicketsData();
-  }, [fetchAllTicketsData]);
+    fetchAllConfirmedTicketsData();
+  }, [fetchAllConfirmedTicketsData]);
 
-  // Effect to update displayedTickets based on allTickets, userPrefersListVisible, and activeSearchQuery
   useEffect(() => {
-    if (isLoadingAllTickets) return; // Don't do anything while master list is loading
+    if (isLoadingAllTickets) return; 
 
     if (activeSearchQuery) {
-      // If a search is active, displayedTickets is managed by handleSearch
       return;
     }
 
     if (userPrefersListVisible) {
-      setDisplayedTickets(allTickets);
+      setDisplayedTickets(allConfirmedTickets);
     } else {
       setDisplayedTickets([]);
     }
-  }, [allTickets, userPrefersListVisible, activeSearchQuery, isLoadingAllTickets]);
+  }, [allConfirmedTickets, userPrefersListVisible, activeSearchQuery, isLoadingAllTickets]);
 
 
   const handleSearch = async () => {
     const trimmedSearchTerm = searchTerm.trim();
     if (!trimmedSearchTerm) {
-      setActiveSearchQuery(null); // Clear active search
-      // Revert to user preference for list visibility, which useEffect above will handle
+      setActiveSearchQuery(null); 
       if (userPrefersListVisible) {
-        setDisplayedTickets(allTickets);
+        setDisplayedTickets(allConfirmedTickets);
       } else {
         setDisplayedTickets([]);
       }
@@ -80,35 +77,35 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     }
 
     setIsSearchingSpecificTicket(true);
-    setActiveSearchQuery(trimmedSearchTerm); // Set that a search is active
-    setDisplayedTickets([]); // Clear previous display while searching
+    setActiveSearchQuery(trimmedSearchTerm); 
+    setDisplayedTickets([]); 
     try {
       const ticket = await getTicketByNumber(raffleId, trimmedSearchTerm);
-      if(ticket) {
+      if(ticket && ticket.paymentStatus === 'confirmed') {
         setDisplayedTickets([ticket]);
       } else {
-        toast({ title: "No Encontrado", description: `El ticket número ${trimmedSearchTerm} no fue encontrado.`, variant: "default" });
-        setDisplayedTickets([]); // Ensure display is empty for "not found"
+        const message = ticket // Ticket found but not confirmed
+          ? `El ticket número ${trimmedSearchTerm} fue encontrado pero su pago no está confirmado.`
+          : `El ticket número ${trimmedSearchTerm} no fue encontrado o no está confirmado.`;
+        toast({ title: "No Encontrado o No Confirmado", description: message, variant: "default" });
+        setDisplayedTickets([]); 
       }
     } catch (error) {
       console.error("Error searching ticket:", error);
       toast({ title: "Error de Búsqueda", description: "Ocurrió un error al buscar el ticket.", variant: "destructive" });
-      setDisplayedTickets([]); // Ensure display is empty on error
+      setDisplayedTickets([]); 
     } finally {
       setIsSearchingSpecificTicket(false);
     }
   };
 
   const handleToggleOrShowAllButton = () => {
-    if (activeSearchQuery) { // If a search result is displayed (or was attempted)
-      // Action: Clear search and show all tickets
+    if (activeSearchQuery) { 
       setSearchTerm('');
       setActiveSearchQuery(null);
-      setUserPrefersListVisible(true); // User wants to see the list now
-      // displayedTickets will be updated by the useEffect reacting to activeSearchQuery and userPrefersListVisible
-    } else { // Toggle visibility of the full list
+      setUserPrefersListVisible(true); 
+    } else { 
       setUserPrefersListVisible(prev => !prev);
-      // displayedTickets will be updated by the useEffect
     }
   };
 
@@ -116,25 +113,24 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
   let MainButtonIcon: React.ElementType;
 
   if (activeSearchQuery) {
-    mainButtonText = "Ver Todos los Tickets";
+    mainButtonText = "Ver Todos los Tickets Confirmados";
     MainButtonIcon = Eye;
   } else {
     if (userPrefersListVisible) {
-      mainButtonText = "Ocultar Lista Completa";
+      mainButtonText = "Ocultar Lista de Confirmados";
       MainButtonIcon = EyeOff;
     } else {
-      mainButtonText = "Mostrar Lista Completa";
+      mainButtonText = "Mostrar Lista de Confirmados";
       MainButtonIcon = Eye;
     }
   }
 
-  // Content Rendering Logic
   let content;
   if (isLoadingAllTickets && !activeSearchQuery) { 
     content = (
       <div className="text-center py-8">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div>
-        <p className="mt-4 text-muted-foreground">Cargando tickets...</p>
+        <p className="mt-4 text-muted-foreground">Cargando tickets confirmados...</p>
       </div>
     );
   } else if (isSearchingSpecificTicket) { 
@@ -148,15 +144,15 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <AlertCircle className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-        <p className="text-lg font-medium">Ticket no encontrado.</p>
-        <p className="text-muted-foreground">El número de ticket "{activeSearchQuery}" no existe o no ha sido vendido.</p>
+        <p className="text-lg font-medium">Ticket no encontrado o no confirmado.</p>
+        <p className="text-muted-foreground">El número de ticket "{activeSearchQuery}" no existe o su pago no ha sido confirmado.</p>
       </div>
     );
-  } else if (!userPrefersListVisible && !activeSearchQuery && displayedTickets.length === 0) { 
+  } else if (!userPrefersListVisible && !activeSearchQuery && displayedTickets.length === 0 && allConfirmedTickets.length > 0) { 
     content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <EyeOff className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-        <p className="text-lg font-medium">La lista de tickets está oculta.</p>
+        <p className="text-lg font-medium">La lista de tickets confirmados está oculta.</p>
         <p className="text-muted-foreground">Presione "{mainButtonText}" para ver los tickets.</p>
       </div>
     );
@@ -164,8 +160,8 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
      content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <TicketIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-        <p className="text-lg font-medium">No hay tickets comprados para esta rifa aún.</p>
-        <p className="text-muted-foreground">Los tickets aparecerán aquí una vez que se registren ventas.</p>
+        <p className="text-lg font-medium">No hay tickets con pago confirmado para esta rifa aún.</p>
+        <p className="text-muted-foreground">Los tickets confirmados aparecerán aquí.</p>
       </div>
     );
   } else { 
@@ -196,8 +192,8 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl text-primary">Tickets Comprados</CardTitle>
-        <CardDescription>Busque un ticket específico o gestione la visibilidad de la lista completa.</CardDescription>
+        <CardTitle className="text-xl text-primary">Tickets Comprados (Confirmados)</CardTitle>
+        <CardDescription>Busque un ticket específico con pago confirmado o gestione la visibilidad de la lista.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex flex-col sm:flex-row gap-2">
@@ -219,7 +215,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
           </Button>
         </div>
         
-        <Button onClick={handleToggleOrShowAllButton} variant="outline" disabled={isLoadingAllTickets || isSearchingSpecificTicket}>
+        <Button onClick={handleToggleOrShowAllButton} variant="outline" disabled={isLoadingAllTickets || isSearchingSpecificTicket || (allConfirmedTickets.length === 0 && !activeSearchQuery) }>
           <MainButtonIcon className="mr-2 h-4 w-4" />
           {mainButtonText}
         </Button>
@@ -229,3 +225,4 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     </Card>
   );
 }
+
