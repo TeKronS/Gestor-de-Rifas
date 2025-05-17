@@ -92,7 +92,7 @@ export default function ManageWinnersPage() {
                       </div>
                     </CardContent>
                     <CardFooter className="border-t pt-4">
-                      <Button asChild variant="outline" className="w-full">
+                      <Button asChild variant="outline" className="w-full shadow-md hover:shadow-lg transition-shadow">
                         <Link href={`/manage-winners/${winner.id}/edit`}>
                           <Edit className="mr-2 h-4 w-4" />
                           Editar Ganador
