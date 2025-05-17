@@ -4,11 +4,10 @@
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Image as ImageIcon, Award, Calendar as CalendarIconLucide, Ticket as TicketIcon } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Award, Calendar as CalendarIconLucide, Ticket as TicketIconLucide } from 'lucide-react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,18 +18,9 @@ import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, type ChangeEvent } from 'react';
 import type { Raffle, Prize } from '@/types';
-import { getRaffles } from '@/lib/raffles';
+import { winnerFormSchema, type WinnerFormData } from '@/types'; // Import from types
+import { getRaffles, createWinner } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
-
-const winnerFormSchema = z.object({
-  raffleId: z.string().min(1, "Debe seleccionar una rifa."),
-  prizeId: z.string().min(1, "Debe seleccionar un premio."),
-  winningTicketNumber: z.string().min(1, "El número del ticket ganador es obligatorio.").max(10, "El número de ticket no debe exceder los 10 caracteres."),
-  awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
-  winnerImage: z.string().min(1, "La imagen del ganador es obligatoria."), // Store as data URI, now mandatory
-});
-
-type WinnerFormData = z.infer<typeof winnerFormSchema>;
 
 export default function AddWinnersPage() {
   const { toast } = useToast();
@@ -47,7 +37,7 @@ export default function AddWinnersPage() {
       prizeId: '',
       winningTicketNumber: '',
       awardDate: new Date(),
-      winnerImage: '', // Changed from undefined to empty string to satisfy string type
+      winnerImage: '',
     },
   });
 
@@ -109,29 +99,31 @@ export default function AddWinnersPage() {
 
   const onSubmit = async (data: WinnerFormData) => {
     setIsSubmitting(true);
-    console.log("Winner data:", data);
-    
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    toast({
-      title: "Ganador Registrado (Simulado)",
-      description: `El ganador con el ticket ${data.winningTicketNumber} ha sido registrado para la rifa y premio seleccionado.`,
-      variant: "default"
-    });
-    
-     form.reset({
-      raffleId: '',
-      prizeId: '',
-      winningTicketNumber: '',
-      awardDate: new Date(),
-      winnerImage: '',
-    });
-    setImagePreview(null);
-    const imageInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
-    if (imageInput) {
-      imageInput.value = "";
+    try {
+      await createWinner(data, raffles); // Pass raffles to find title/prize name
+      toast({
+        title: "Ganador Registrado",
+        description: `El ganador con el ticket ${data.winningTicketNumber} ha sido registrado exitosamente.`,
+        variant: "default"
+      });
+      form.reset({
+        raffleId: '',
+        prizeId: '',
+        winningTicketNumber: '',
+        awardDate: new Date(),
+        winnerImage: '',
+      });
+      setImagePreview(null);
+      const imageInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+      if (imageInput) {
+        imageInput.value = "";
+      }
+    } catch (error) {
+      console.error("Error creating winner:", error);
+      toast({ title: "Error al Registrar Ganador", description: (error as Error).message || "No se pudo registrar el ganador.", variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   return (
@@ -225,7 +217,7 @@ export default function AddWinnersPage() {
                     <FormItem>
                       <FormLabel>Número de Ticket Ganador *</FormLabel>
                       <div className="relative">
-                          <TicketIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <TicketIconLucide className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <FormControl>
                           <Input placeholder="Ej: 001 o 1234" {...field} className="pl-10" />
                           </FormControl>
@@ -271,7 +263,7 @@ export default function AddWinnersPage() {
                 <FormField
                   control={form.control}
                   name="winnerImage"
-                  render={({ field }) => ( // field is not directly used here for input, but for error handling from RHF
+                  render={({ field }) => ( 
                     <FormItem>
                       <FormLabel>Imagen del Ganador *</FormLabel>
                       <div className="relative">
@@ -295,7 +287,6 @@ export default function AddWinnersPage() {
                   )}
                 />
 
-
                 <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting || isLoadingRaffles}>
                   {isSubmitting ? "Guardando Ganador..." : "Registrar Ganador"}
                 </Button>
@@ -307,4 +298,3 @@ export default function AddWinnersPage() {
     </ProtectedRoute>
   );
 }
-

@@ -1,4 +1,5 @@
-import type { Raffle, Prize, Ticket, RaffleFormData, PrizeFormData } from '@/types';
+
+import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
 
 let mockRaffles: Raffle[] = [
@@ -51,6 +52,31 @@ let mockTickets: Ticket[] = [
     { id: 'ticket-invalidamount2-raffle2', raffleId: 'raffle2', ticketNumber: '2004', buyerName: 'Monto Inválido Rifa Dos', buyerId: 'E-77777777', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'invalid_amount', paymentId: 'pay-invalidamount2-raffle2', buyerPhoneNumber: '0414-8901234', buyerEmail: 'monto.invalido.raffle2@example.com' },
 ];
 
+let mockWinners: Winner[] = [
+    {
+        id: 'winner-mock-1',
+        raffleId: 'raffle1',
+        raffleTitle: 'Gran Rifa de Verano',
+        prizeId: 'prize1-1',
+        prizeName: 'Smart TV 55"',
+        winningTicketNumber: '007',
+        awardDate: new Date(new Date().setDate(new Date().getDate() - 1)), // Yesterday
+        winnerImage: 'https://placehold.co/300x200.png', // data-ai-hint="person celebration"
+        createdAt: new Date(new Date().setDate(new Date().getDate() - 1)),
+    },
+    {
+        id: 'winner-mock-2',
+        raffleId: 'raffle2',
+        raffleTitle: 'Rifa Especial de Aniversario',
+        prizeId: 'prize2-1',
+        prizeName: 'Laptop Gamer',
+        winningTicketNumber: '1234',
+        awardDate: new Date(new Date().setDate(new Date().getDate() - 2)), // Two days ago
+        winnerImage: 'https://placehold.co/300x200.png', // data-ai-hint="person award"
+        createdAt: new Date(new Date().setDate(new Date().getDate() - 2)),
+    }
+];
+
 
 export async function createRaffle(formData: RaffleFormData): Promise<Raffle> {
   return new Promise((resolve) => {
@@ -67,7 +93,7 @@ export async function createRaffle(formData: RaffleFormData): Promise<Raffle> {
         prizes: newPrizes,
         createdAt: new Date(),
         ticketsSold: 0,
-        minTicketsPerPurchase: formData.minTicketsPerPurchase || 1, // ensure default if somehow undefined
+        minTicketsPerPurchase: formData.minTicketsPerPurchase || 1, 
       };
       mockRaffles = [newRaffle, ...mockRaffles];
       resolve(newRaffle);
@@ -78,7 +104,6 @@ export async function createRaffle(formData: RaffleFormData): Promise<Raffle> {
 export async function getRaffles(): Promise<Raffle[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      // Sort by createdAt, newest first
       resolve([...mockRaffles].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
     }, 300);
   });
@@ -108,16 +133,15 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
     });
 }
 
-// Placeholder for actual payment data related to a raffle
 export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<Payment[]> {
   const raffle = mockRaffles.find(r => r.id === raffleId);
   
   let payments: Payment[] = mockTickets
     .filter(t => t.raffleId === raffleId)
     .map(t => {
-      const ticketQuantityForPayment = t.paymentStatus === 'pending' // For pending, use actual quantity if available
-                                      ? (mockRaffles.find(r => r.id === t.raffleId)?.minTicketsPerPurchase || 1) // Fallback logic
-                                      : (raffle?.minTicketsPerPurchase || 1); // For other statuses, default to min or 1
+      const ticketQuantityForPayment = t.paymentStatus === 'pending'
+                                      ? (mockRaffles.find(r => r.id === t.raffleId)?.minTicketsPerPurchase || 1) 
+                                      : (raffle?.minTicketsPerPurchase || 1); 
       
       return {
         paymentId: t.paymentId || `payment-${t.id}`,
@@ -147,7 +171,7 @@ export async function updateRaffleTicketSold(raffleId: string, ticketsSoldIncrem
       if (raffleIndex !== -1) {
         mockRaffles[raffleIndex].ticketsSold += ticketsSoldIncrement;
         if (mockRaffles[raffleIndex].ticketsSold > mockRaffles[raffleIndex].ticketQuantity) {
-           mockRaffles[raffleIndex].ticketsSold = mockRaffles[raffleIndex].ticketQuantity; // Cap at max
+           mockRaffles[raffleIndex].ticketsSold = mockRaffles[raffleIndex].ticketQuantity; 
         }
         resolve(mockRaffles[raffleIndex]);
       } else {
@@ -171,3 +195,79 @@ export async function updateMockTicketPaymentStatus(paymentId: string, newStatus
     });
 }
 
+// Winner Management Functions
+export async function createWinner(formData: WinnerFormData, allRaffles: Raffle[]): Promise<Winner> {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      const raffle = allRaffles.find(r => r.id === formData.raffleId);
+      if (!raffle) {
+        reject(new Error("Raffle not found"));
+        return;
+      }
+      const prize = raffle.prizes.find(p => p.id === formData.prizeId);
+      if (!prize) {
+        reject(new Error("Prize not found"));
+        return;
+      }
+
+      const newWinner: Winner = {
+        ...formData,
+        id: `winner-${Date.now()}`,
+        raffleTitle: raffle.title,
+        prizeName: prize.name,
+        createdAt: new Date(),
+      };
+      mockWinners = [newWinner, ...mockWinners];
+      resolve(newWinner);
+    }, 500);
+  });
+}
+
+export async function getWinners(): Promise<Winner[]> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      // Sort by createdAt, newest first
+      resolve([...mockWinners].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
+    }, 300);
+  });
+}
+
+export async function getWinnerById(id: string): Promise<Winner | undefined> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(mockWinners.find(w => w.id === id));
+    }, 300);
+  });
+}
+
+export async function updateWinner(id: string, formData: WinnerFormData, allRaffles: Raffle[]): Promise<Winner | undefined> {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            const winnerIndex = mockWinners.findIndex(w => w.id === id);
+            if (winnerIndex === -1) {
+                resolve(undefined); // Or reject(new Error("Winner not found"));
+                return;
+            }
+
+            const raffle = allRaffles.find(r => r.id === formData.raffleId);
+            if (!raffle) {
+                reject(new Error("Raffle not found for update"));
+                return;
+            }
+            const prize = raffle.prizes.find(p => p.id === formData.prizeId);
+            if (!prize) {
+                reject(new Error("Prize not found for update"));
+                return;
+            }
+
+            const updatedWinner: Winner = {
+                ...mockWinners[winnerIndex],
+                ...formData,
+                raffleTitle: raffle.title,
+                prizeName: prize.name,
+            };
+            mockWinners[winnerIndex] = updatedWinner;
+            resolve(updatedWinner);
+        }, 500);
+    });
+}

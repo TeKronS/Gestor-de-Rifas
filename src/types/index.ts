@@ -1,4 +1,6 @@
+
 import type { PaymentStatus } from '@/services/payment';
+import * as z from 'zod';
 
 export interface User {
   id: string;
@@ -25,6 +27,7 @@ export interface Raffle {
   prizes: Prize[];
   createdAt: Date;
   ticketsSold: number;
+  // totalRevenue: number; // This was added previously
 }
 
 export interface Ticket {
@@ -54,4 +57,22 @@ export interface RaffleFormData {
   minTicketsPerPurchase: number;
   closeDate?: Date;
   prizes: PrizeFormData[];
+}
+
+// Schema for Winner Form
+export const winnerFormSchema = z.object({
+  raffleId: z.string().min(1, "Debe seleccionar una rifa."),
+  prizeId: z.string().min(1, "Debe seleccionar un premio."),
+  winningTicketNumber: z.string().min(1, "El número del ticket ganador es obligatorio.").max(10, "El número de ticket no debe exceder los 10 caracteres."),
+  awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
+  winnerImage: z.string().min(1, "La imagen del ganador es obligatoria."), // Store as data URI
+});
+
+export type WinnerFormData = z.infer<typeof winnerFormSchema>;
+
+export interface Winner extends WinnerFormData {
+  id: string;
+  raffleTitle: string; // Denormalized for display
+  prizeName: string; // Denormalized for display
+  createdAt: Date;
 }

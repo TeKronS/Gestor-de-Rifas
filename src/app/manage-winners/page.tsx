@@ -3,30 +3,106 @@
 
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, Edit, Gift, CalendarDays as CalendarIcon, Ticket as TicketIcon, Award } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import type { Winner } from '@/types';
+import { getWinners } from '@/lib/raffles';
+import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import Image from 'next/image'; // Using next/image for potential optimization if URLs were external
 
 export default function ManageWinnersPage() {
+  const [winners, setWinners] = useState<Winner[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    async function loadWinners() {
+      setIsLoading(true);
+      try {
+        const fetchedWinners = await getWinners();
+        setWinners(fetchedWinners);
+      } catch (error) {
+        console.error("Error fetching winners:", error);
+        toast({ title: "Error", description: "No se pudieron cargar los ganadores.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadWinners();
+  }, [toast]);
+
   return (
     <ProtectedRoute>
-      <div className="space-y-6">
-        <Button variant="outline" asChild className="mb-6">
+      <div className="space-y-6 pb-8">
+        <Button variant="outline" asChild className="mb-6 print:hidden">
           <Link href="/">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Volver al Inicio
           </Link>
         </Button>
-        <Card className="w-full max-w-4xl mx-auto shadow-xl">
+        <Card className="w-full shadow-xl">
           <CardHeader>
-            <CardTitle className="text-3xl font-bold text-primary">Gestionar Ganadores</CardTitle>
+            <CardTitle className="text-3xl font-bold text-primary flex items-center">
+              <Award className="mr-3 h-8 w-8 text-accent" />
+              Gestionar Ganadores
+            </CardTitle>
             <CardDescription>
-              Esta sección está en desarrollo. Aquí podrá ver y gestionar la lista de ganadores de todas sus rifas.
+              Aquí puede ver y gestionar la lista de ganadores de todas sus rifas.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">Próximamente...</p>
-            {/* Placeholder for table or list of winners */}
+            {isLoading ? (
+              <div className="flex justify-center items-center py-10">
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+              </div>
+            ) : winners.length === 0 ? (
+              <p className="text-muted-foreground text-center py-10">No hay ganadores registrados todavía.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {winners.map((winner) => (
+                  <Card key={winner.id} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
+                    <div className="relative w-full h-48 bg-muted">
+                      <img 
+                        src={winner.winnerImage} 
+                        alt={`Ganador de ${winner.raffleTitle}`}
+                        className="object-contain w-full h-full" 
+                        data-ai-hint="person award celebration"
+                      />
+                    </div>
+                    <CardHeader>
+                      <CardTitle className="text-lg text-primary truncate" title={winner.raffleTitle}>
+                        Rifa: {winner.raffleTitle}
+                      </CardTitle>
+                      <CardDescription className="text-sm">
+                        Premio: {winner.prizeName}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-sm flex-grow">
+                      <div className="flex items-center">
+                        <CalendarIcon className="mr-2 h-4 w-4 text-accent" />
+                        Fecha Premiación: {format(new Date(winner.awardDate), "PPP", { locale: es })}
+                      </div>
+                      <div className="flex items-center">
+                        <TicketIcon className="mr-2 h-4 w-4 text-accent" />
+                        Ticket Ganador: {winner.winningTicketNumber}
+                      </div>
+                    </CardContent>
+                    <CardFooter className="border-t pt-4">
+                      <Button asChild variant="outline" className="w-full">
+                        <Link href={`/manage-winners/${winner.id}/edit`}>
+                          <Edit className="mr-2 h-4 w-4" />
+                          Editar Ganador
+                        </Link>
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
