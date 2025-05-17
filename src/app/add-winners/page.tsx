@@ -4,7 +4,7 @@
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Image as ImageIcon, Award, Calendar as CalendarIconLucide, User, Hash as HashIcon, Ticket as TicketIcon } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Award, Calendar as CalendarIconLucide, Ticket as TicketIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,11 +25,9 @@ import { cn } from '@/lib/utils';
 const winnerFormSchema = z.object({
   raffleId: z.string().min(1, "Debe seleccionar una rifa."),
   prizeId: z.string().min(1, "Debe seleccionar un premio."),
-  winnerName: z.string().min(3, "El nombre del ganador es obligatorio.").max(100, "El nombre no debe exceder los 100 caracteres."),
-  winnerId: z.string().min(1, "La cédula del ganador es obligatoria.").max(20, "La cédula no debe exceder los 20 caracteres."),
   winningTicketNumber: z.string().min(1, "El número del ticket ganador es obligatorio.").max(10, "El número de ticket no debe exceder los 10 caracteres."),
   awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
-  winnerImage: z.string().optional(), // Store as data URI
+  winnerImage: z.string().min(1, "La imagen del ganador es obligatoria."), // Store as data URI, now mandatory
 });
 
 type WinnerFormData = z.infer<typeof winnerFormSchema>;
@@ -47,11 +45,9 @@ export default function AddWinnersPage() {
     defaultValues: {
       raffleId: '',
       prizeId: '',
-      winnerName: '',
-      winnerId: '',
       winningTicketNumber: '',
       awardDate: new Date(),
-      winnerImage: undefined,
+      winnerImage: '', // Changed from undefined to empty string to satisfy string type
     },
   });
 
@@ -60,7 +56,6 @@ export default function AddWinnersPage() {
       setIsLoadingRaffles(true);
       try {
         const fetchedRaffles = await getRaffles();
-        // Consider filtering for raffles that are closed or past their closeDate
         setRaffles(fetchedRaffles);
       } catch (error) {
         console.error("Error fetching raffles:", error);
@@ -89,9 +84,9 @@ export default function AddWinnersPage() {
     if (file) {
       if (file.size > 5 * 1024 * 1024) { // 5MB limit
         toast({ title: "Error", description: "La imagen es demasiado grande. Máximo 5MB.", variant: "destructive" });
-        form.setValue('winnerImage', undefined);
+        form.setValue('winnerImage', '');
         setImagePreview(null);
-        event.target.value = ""; // Clear the input
+        event.target.value = ""; 
         return;
       }
       const reader = new FileReader();
@@ -102,12 +97,12 @@ export default function AddWinnersPage() {
       };
       reader.onerror = () => {
         toast({ title: "Error", description: "No se pudo leer la imagen.", variant: "destructive" });
-        form.setValue('winnerImage', undefined);
+        form.setValue('winnerImage', '');
         setImagePreview(null);
       }
       reader.readAsDataURL(file);
     } else {
-      form.setValue('winnerImage', undefined);
+      form.setValue('winnerImage', '');
       setImagePreview(null);
     }
   };
@@ -115,31 +110,27 @@ export default function AddWinnersPage() {
   const onSubmit = async (data: WinnerFormData) => {
     setIsSubmitting(true);
     console.log("Winner data:", data);
-    // In a real application, you would send this data to your backend to store it.
-    // This could involve uploading the image (if present) to a storage service
-    // and then saving the winner's details along with the image URL.
     
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
 
     toast({
       title: "Ganador Registrado (Simulado)",
-      description: `El ganador ${data.winnerName} con el ticket ${data.winningTicketNumber} ha sido registrado para la rifa y premio seleccionado.`,
+      description: `El ganador con el ticket ${data.winningTicketNumber} ha sido registrado para la rifa y premio seleccionado.`,
       variant: "default"
     });
-    form.reset();
-    setImagePreview(null);
-    // Consider resetting raffle/prize selections or redirecting.
-    // For now, just resets the form fields.
+    
      form.reset({
       raffleId: '',
       prizeId: '',
-      winnerName: '',
-      winnerId: '',
       winningTicketNumber: '',
       awardDate: new Date(),
-      winnerImage: undefined,
+      winnerImage: '',
     });
+    setImagePreview(null);
+    const imageInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+    if (imageInput) {
+      imageInput.value = "";
+    }
     setIsSubmitting(false);
   };
 
@@ -159,7 +150,7 @@ export default function AddWinnersPage() {
               Agregar Ganador
             </CardTitle>
             <CardDescription>
-              Seleccione la rifa, el premio y complete los datos del ganador.
+              Seleccione la rifa, el premio, el ticket ganador, la fecha y la imagen del ganador.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -226,58 +217,23 @@ export default function AddWinnersPage() {
                     </FormItem>
                   )}
                 />
-
+                
                 <FormField
                   control={form.control}
-                  name="winnerName"
+                  name="winningTicketNumber"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nombre Completo del Ganador *</FormLabel>
+                      <FormLabel>Número de Ticket Ganador *</FormLabel>
                       <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <FormControl>
-                          <Input placeholder="Ej: Juan Alberto Pérez Gómez" {...field} className="pl-10" />
-                        </FormControl>
+                          <TicketIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <FormControl>
+                          <Input placeholder="Ej: 001 o 1234" {...field} className="pl-10" />
+                          </FormControl>
                       </div>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <FormField
-                    control={form.control}
-                    name="winnerId"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Cédula del Ganador *</FormLabel>
-                        <div className="relative">
-                            <HashIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <FormControl>
-                            <Input placeholder="Ej: V-12.345.678" {...field} className="pl-10" />
-                            </FormControl>
-                        </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={form.control}
-                    name="winningTicketNumber"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Número de Ticket Ganador *</FormLabel>
-                        <div className="relative">
-                            <TicketIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <FormControl>
-                            <Input placeholder="Ej: 001 o 1234" {...field} className="pl-10" />
-                            </FormControl>
-                        </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                </div>
 
                 <FormField
                   control={form.control}
@@ -312,26 +268,33 @@ export default function AddWinnersPage() {
                   )}
                 />
 
-                <FormItem>
-                  <FormLabel>Imagen del Ganador (Opcional)</FormLabel>
-                  <div className="relative">
-                      <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
-                      <FormControl>
-                          <Input 
-                            type="file" 
-                            accept="image/png, image/jpeg, image/webp" 
-                            onChange={handleImageChange} 
-                            className="pl-10 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-input file:bg-transparent file:text-sm file:font-medium file:text-foreground hover:file:bg-accent hover:file:text-accent-foreground cursor-pointer"
-                          />
-                      </FormControl>
-                  </div>
-                  {imagePreview && (
-                    <div className="mt-4 relative w-40 h-40 sm:w-48 sm:h-48 border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
-                      <img src={imagePreview} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
-                    </div>
+                <FormField
+                  control={form.control}
+                  name="winnerImage"
+                  render={({ field }) => ( // field is not directly used here for input, but for error handling from RHF
+                    <FormItem>
+                      <FormLabel>Imagen del Ganador *</FormLabel>
+                      <div className="relative">
+                          <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+                          <FormControl>
+                              <Input 
+                                type="file" 
+                                accept="image/png, image/jpeg, image/webp" 
+                                onChange={handleImageChange} 
+                                className="pl-10 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-input file:bg-transparent file:text-sm file:font-medium file:text-foreground hover:file:bg-accent hover:file:text-accent-foreground cursor-pointer"
+                              />
+                          </FormControl>
+                      </div>
+                      {imagePreview && (
+                        <div className="mt-4 relative w-40 h-40 sm:w-48 sm:h-48 border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
+                          <img src={imagePreview} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
+                        </div>
+                      )}
+                      <FormMessage />
+                    </FormItem>
                   )}
-                  <FormMessage />
-                </FormItem>
+                />
+
 
                 <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSubmitting || isLoadingRaffles}>
                   {isSubmitting ? "Guardando Ganador..." : "Registrar Ganador"}
