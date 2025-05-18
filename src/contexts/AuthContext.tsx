@@ -45,37 +45,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         password || '' 
       );
       
+      console.log("[AuthContext] Login successful for email:", email);
+
       if (userCredential.user) {
         const authUserUid = userCredential.user.uid;
+        console.log('[AuthContext] Authenticated user UID:', authUserUid);
+
         const usersCollectionRef = collection(db, 'Usuarios');
         // Busca un documento en 'Usuarios' donde el campo 'userID' coincida con el UID del usuario autenticado.
         // Asegúrate de que el campo 'userID' exista en tus documentos y almacene el UID de autenticación.
         const q = query(usersCollectionRef, where("userID", "==", authUserUid)); 
+        console.log(`[AuthContext] Querying 'Usuarios' collection for document where 'userID' == '${authUserUid}'`);
 
         try {
           const querySnapshot = await getDocs(q);
           if (!querySnapshot.empty) {
-            // Se encontró el documento del usuario.
             const userDocRef = querySnapshot.docs[0].ref;
-            // Actualiza el campo "Ultimo Ingreso". 
-            // Asegúrate de que "Ultimo Ingreso" sea un array de timestamps en Firestore.
+            console.log('[AuthContext] User document found in Firestore, ID:', querySnapshot.docs[0].id);
+            console.log('[AuthContext] Attempting to update "Ultimo Ingreso" field...');
             await updateDoc(userDocRef, {
               "Ultimo Ingreso": arrayUnion(serverTimestamp()) 
             });
-            console.log('Timestamp de último ingreso actualizado en Firestore para el usuario:', authUserUid);
+            console.log('[AuthContext] Timestamp de "Ultimo Ingreso" actualizado exitosamente en Firestore para el usuario:', authUserUid);
           } else {
-            console.warn(`No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp de último ingreso.`);
+            console.warn(`[AuthContext] No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp de "Ultimo Ingreso". Verifica que el documento exista y que el campo 'userID' contenga el UID correcto.`);
           }
         } catch (firestoreError) {
-          console.error('Error al buscar o actualizar el documento del usuario en Firestore:', firestoreError);
+          console.error('[AuthContext] Error al buscar o actualizar el documento del usuario en Firestore:', firestoreError);
           // Decide si este error debe impedir el inicio de sesión o solo registrarse.
           // Por ahora, se registra y el inicio de sesión procede.
         }
+      } else {
+        console.warn("[AuthContext] userCredential.user is null after successful login. This should not happen.");
       }
 
       router.push('/');
     } catch (error) {
-      console.error("Login failed:", error);
+      console.error("Login failed in AuthContext:", error);
       throw error; 
     }
   };
