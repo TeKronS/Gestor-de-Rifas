@@ -303,7 +303,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     >
                       <Undo2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Revertir a Pendiente</span>
                     </Button>
-                  ) : payment.status !== 'rejected' ? (
+                  ) : payment.status !== 'pending' ? ( // If not pending and not confirmed, it's some form of rejected/issue
                     <>
                       <Button
                         size="sm"
@@ -322,7 +322,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         </SelectTrigger>
                         <SelectContent>
                           {rejectionReasonOptions 
-                            .filter(opt => opt.value !== payment.status && opt.value !== 'pending' && opt.value !== 'confirmed')
+                            .filter(opt => opt.value !== payment.status && opt.value !== 'pending' && opt.value !== 'confirmed') // Can't change to self, pending, or confirmed from here
                             .map(opt => (
                               <SelectItem key={opt.value} value={opt.value} className="text-xs">
                                 {opt.label}
@@ -332,7 +332,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                       </Select>
                     </>
                   ) : (
-                     <span className="text-xs text-muted-foreground">N/A</span>
+                     <span className="text-xs text-muted-foreground">N/A</span> // Should not happen if logic is right for pending tab
                   )}
                 </TableCell>
               </TableRow>
@@ -357,7 +357,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               key={opt.value}
               variant={selectedStatus === opt.value ? "default" : "outline"}
               onClick={() => setSelectedStatus(opt.value)}
-              className={`w-full text-sm py-2.5 px-2 h-auto min-h-[44px] ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
+              className={`w-full text-sm py-2.5 px-2 h-auto min-h-[44px] shadow-md hover:shadow-lg transition-shadow ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
             >
               {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-5 w-5 mr-2" })}
               <span className="truncate">{opt.label}</span>
@@ -371,7 +371,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 key={opt.value}
                 variant={selectedStatus === opt.value ? "default" : "outline"}
                 onClick={() => setSelectedStatus(opt.value)}
-                className={`w-full text-xs md:text-sm py-2 px-1 h-auto min-h-[40px] ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
+                className={`w-full text-xs md:text-sm py-2 px-1 h-auto min-h-[40px] shadow-md hover:shadow-lg transition-shadow ${selectedStatus === opt.value ? 'bg-accent text-accent-foreground hover:bg-accent/90' : 'text-primary hover:bg-primary/10'}`}
               >
                 {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-4 w-4 mr-1.5 hidden sm:inline-block" })}
                 <span className="truncate">{opt.label}</span>
