@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { User } from '@/types';
@@ -36,31 +37,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoading(false);
     });
     return () => unsubscribe(); // Clean up the subscription
-  }, [auth]);
+  }, [auth, router]); // Added router to dependency array as it's used in login/logout
 
   const login = async (email: string, password?: string): Promise<void> => {
-    setIsLoading(true);
+    // isLoading state for the form submission itself is handled by the form's own state (form.formState.isSubmitting)
+    // AuthContext.isLoading is for the overall auth state readiness.
     try {
-      // Use signInWithEmailAndPassword from Firebase Auth
-      const userCredential = await signInWithEmailAndPassword(
+      await signInWithEmailAndPassword(
         auth,
         email,
-        password || '' // Provide an empty string if password is not required for a specific method
+        password || '' // Provide an empty string if password is not required
       );
       // setUser is updated by onAuthStateChanged listener
-      router.push('/'); // Redirect to home after login
+      // onAuthStateChanged will also set isLoading to false.
+      router.push('/'); // Redirect to home after successful login
     } catch (error) {
       console.error("Login failed:", error);
-      setUser(null); // Ensure user is null on login failure
-      throw error; // Re-throw the error to be handled by the component
+      // setUser(null); // No need to set user to null, onAuthStateChanged reflects the current state.
+      // If login fails, Firebase auth state doesn't change, so onAuthStateChanged won't set user to null unless it already was.
+      // The important part is that the user object in context remains null.
+      throw error; // Re-throw the error to be handled by the component (e.g., LoginForm to show a toast)
     }
-    setIsLoading(false);
   };
 
   const logout = async (): Promise<void> => {
     await signOut(auth);
     // setUser is updated by onAuthStateChanged listener
-    router.push('/login'); // Redirect to login page after logout
+    router.push('/'); // Redirect to login page (which is home for unauthenticated) after logout
   };
 
   return (
