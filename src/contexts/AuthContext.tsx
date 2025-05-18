@@ -4,6 +4,9 @@
 import type { User } from '@/types';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth';
+import { app, db } from '@/lib/firebase'; // Import db
+import { doc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore'; // Firestore functions
 
 interface AuthContextType {
   user: User | null;
@@ -13,9 +16,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { app } from '@/lib/firebase'; // Assuming your firebase initialization is here
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -37,17 +37,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoading(false);
     });
     return () => unsubscribe(); // Clean up the subscription
-  }, [auth, router]); // Added router to dependency array as it's used in login/logout
+  }, [auth]); // Removed router from dependency array as it's used in login/logout methods directly
 
   const login = async (email: string, password?: string): Promise<void> => {
     // isLoading state for the form submission itself is handled by the form's own state (form.formState.isSubmitting)
     // AuthContext.isLoading is for the overall auth state readiness.
     try {
-      await signInWithEmailAndPassword(
+      const userCredential = await signInWithEmailAndPassword(
         auth,
         email,
         password || '' // Provide an empty string if password is not required
       );
+      
+      // Update Firestore "Usuarios" collection with last login timestamp
+      if (userCredential.user) {
+        const userDocRef = doc(db, 'Usuarios', userCredential.user.uid);
+        try {
+          await updateDoc(userDocRef, {
+            // Use quotes because the field name has a space
+            "Ultimo ingreso": arrayUnion(serverTimestamp()) 
+          });
+          console.log('Timestamp de último ingreso actualizado en Firestore.');
+        } catch (firestoreError) {
+          console.error('Error al actualizar timestamp en Firestore:', firestoreError);
+          // Decide if this error should prevent login or just be logged.
+          // For now, we log it and let the login proceed.
+        }
+      }
+
       // setUser is updated by onAuthStateChanged listener
       // onAuthStateChanged will also set isLoading to false.
       router.push('/'); // Redirect to home after successful login
@@ -80,3 +97,4 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
+
