@@ -28,75 +28,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        // User is signed in
-        setUser({ id: firebaseUser.uid, email: firebaseUser.email });
+        setUser({ id: firebaseUser.uid, email: firebaseUser.email as string });
       } else {
-        // User is signed out
         setUser(null);
       }
       setIsLoading(false);
     });
-    return () => unsubscribe(); // Clean up the subscription
+    return () => unsubscribe(); 
   }, [auth]);
 
   const login = async (email: string, password?: string): Promise<void> => {
-    // isLoading state for the form submission itself is handled by the form's own state (form.formState.isSubmitting)
-    // AuthContext.isLoading is for the overall auth state readiness.
     try {
       const userCredential = await signInWithEmailAndPassword(
         auth,
         email,
-        password || '' // Provide an empty string if password is not required
+        password || '' 
       );
       
-      // Update Firestore "Usuarios" collection with last login timestamp
       if (userCredential.user) {
         const authUserUid = userCredential.user.uid;
-        // Query for the user document in 'Usuarios' collection based on a field matching the auth UID.
-        // IMPORTANTE: Asegúrate de que el campo "userID" (o como lo hayas llamado) exista en tus documentos de la colección "Usuarios"
-        // y que contenga el UID de autenticación de Firebase del usuario.
         const usersCollectionRef = collection(db, 'Usuarios');
-        // Asegúrate de que el campo para el UID en Firestore se llame 'userID' o ajústalo según sea necesario.
+        // Busca un documento en 'Usuarios' donde el campo 'userID' coincida con el UID del usuario autenticado.
+        // Asegúrate de que el campo 'userID' exista en tus documentos y almacene el UID de autenticación.
         const q = query(usersCollectionRef, where("userID", "==", authUserUid)); 
 
         try {
           const querySnapshot = await getDocs(q);
           if (!querySnapshot.empty) {
-            // Assuming userID is unique, so we take the first document found.
+            // Se encontró el documento del usuario.
             const userDocRef = querySnapshot.docs[0].ref;
-            // Usa el nombre exacto del campo como está en Firestore, incluyendo mayúsculas/minúsculas y espacios.
+            // Actualiza el campo "Ultimo Ingreso". 
+            // Asegúrate de que "Ultimo Ingreso" sea un array de timestamps en Firestore.
             await updateDoc(userDocRef, {
               "Ultimo Ingreso": arrayUnion(serverTimestamp()) 
             });
-            console.log('Timestamp de último ingreso actualizado en Firestore.');
+            console.log('Timestamp de último ingreso actualizado en Firestore para el usuario:', authUserUid);
           } else {
-            console.warn(`No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp.`);
-            // Opcional: Aquí podrías crear el documento si esperas que no exista y quieres crearlo en el primer inicio de sesión.
-            // Por ahora, solo se muestra una advertencia.
+            console.warn(`No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp de último ingreso.`);
           }
         } catch (firestoreError) {
           console.error('Error al buscar o actualizar el documento del usuario en Firestore:', firestoreError);
-          // Decide if this error should prevent login or just be logged.
-          // For now, we log it and let the login proceed.
+          // Decide si este error debe impedir el inicio de sesión o solo registrarse.
+          // Por ahora, se registra y el inicio de sesión procede.
         }
       }
 
-      // setUser is updated by onAuthStateChanged listener
-      // onAuthStateChanged will also set isLoading to false.
-      router.push('/'); // Redirect to home after successful login
+      router.push('/');
     } catch (error) {
       console.error("Login failed:", error);
-      // setUser(null); // No need to set user to null, onAuthStateChanged reflects the current state.
-      // If login fails, Firebase auth state doesn't change, so onAuthStateChanged won't set user to null unless it already was.
-      // The important part is that the user object in context remains null.
-      throw error; // Re-throw the error to be handled by the component (e.g., LoginForm to show a toast)
+      throw error; 
     }
   };
 
   const logout = async (): Promise<void> => {
     await signOut(auth);
-    // setUser is updated by onAuthStateChanged listener
-    router.push('/'); // Redirect to login page (which is home for unauthenticated) after logout
+    router.push('/');
   };
 
   return (
@@ -113,4 +99,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
