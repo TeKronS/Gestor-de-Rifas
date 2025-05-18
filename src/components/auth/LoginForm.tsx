@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from 'react-hook-form';
@@ -27,10 +28,17 @@ export default function LoginForm() {
     },
   });
 
-  function onSubmit(values: LoginFormValues) {
-    // In a real app, you'd call an API here.
-    // For this demo, we'll just use the email for the mock user.
-    login(values.email);
+  async function onSubmit(values: LoginFormValues) {
+    try {
+      await login(values.email, values.password);
+      // Navigation will be handled by the AuthContext or can be done here if login is successful
+    } catch (error) {
+      // The AuthContext already logs the error and sets user to null.
+      // You can add a toast message here if desired for the user.
+      // For example, using useToast():
+      // toast({ title: "Error de Inicio de Sesión", description: "Sus credenciales son incorrectas.", variant: "destructive" });
+      console.error("Login failed on form:", error);
+    }
   }
 
   return (
@@ -77,8 +85,8 @@ export default function LoginForm() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
-                Ingresar
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? "Ingresando..." : "Ingresar"}
               </Button>
             </form>
           </Form>
