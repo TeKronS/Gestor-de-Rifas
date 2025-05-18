@@ -76,13 +76,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           const fsError = firestoreError as FirestoreError;
           console.error('[AuthContext] Error al buscar o actualizar el documento del usuario en Firestore:', fsError);
           if (fsError.code === 'invalid-argument' && fsError.message.includes('arrayUnion() called with invalid data. serverTimestamp()')) {
-            console.error("------------------------------------------------------------------------------------------");
-            console.error("DETECCION DE ERROR COMÚN DE FIREBASE:");
-            console.error("El error 'arrayUnion() called with invalid data. serverTimestamp() can only be used with update() and set()' usualmente significa que el campo 'Ultimo Ingreso' en tu base de datos Firestore NO es un array de Timestamps.");
-            console.error("Por favor, ve a tu consola de Firebase -> Firestore Database -> Colección 'Usuarios' -> Documento afectado (mencionado en el error original).");
-            console.error("Asegúrate de que el campo 'Ultimo Ingreso' sea de tipo 'array' y que sus elementos sean de tipo 'timestamp'.");
-            console.error("Si el campo 'Ultimo Ingreso' tiene un tipo de dato incorrecto (ej. array de strings, o un string simple), debes corregirlo o eliminarlo para que Firebase lo cree correctamente.");
-            console.error("------------------------------------------------------------------------------------------");
+            console.warn("------------------------------------------------------------------------------------------");
+            console.warn("DETECCION DE ERROR COMÚN DE FIREBASE:");
+            console.warn("El error 'arrayUnion() called with invalid data. serverTimestamp() can only be used with update() and set()' usualmente significa que el campo 'Ultimo Ingreso' en tu base de datos Firestore NO es un array de Timestamps.");
+            console.warn("Por favor, ve a tu consola de Firebase -> Firestore Database -> Colección 'Usuarios' -> Documento afectado (mencionado en el error original).");
+            console.warn("Asegúrate de que el campo 'Ultimo Ingreso' sea de tipo 'array' y que sus elementos sean de tipo 'timestamp'.");
+            console.warn("Si el campo 'Ultimo Ingreso' tiene un tipo de dato incorrecto (ej. array de strings, o un string simple), debes corregirlo o eliminarlo para que Firebase lo cree correctamente.");
+            console.warn("La forma más sencilla de corregir esto para el documento afectado es eliminar el campo 'Ultimo Ingreso' y dejar que Firebase lo cree automáticamente en el próximo inicio de sesión.");
+            console.warn("------------------------------------------------------------------------------------------");
           }
         }
       } else {
