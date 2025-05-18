@@ -9,9 +9,9 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
-import { Mail, Lock } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast'; // Import useToast
-import type { FirebaseError } from 'firebase/app'; // Import FirebaseError for type checking
+import { Mail, Lock, AlertTriangle } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import type { FirebaseError } from 'firebase/app';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Por favor ingrese un email válido.' }),
@@ -22,7 +22,7 @@ type LoginFormValues = z.infer<typeof formSchema>;
 
 export default function LoginForm() {
   const { login } = useAuth();
-  const { toast } = useToast(); // Initialize useToast
+  const { toast } = useToast();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -31,27 +31,28 @@ export default function LoginForm() {
     },
   });
 
+  const { setError, formState: { errors } } = form;
+
   async function onSubmit(values: LoginFormValues) {
-    form.clearErrors(); // Clear previous errors
+    form.clearErrors(); // Clear previous errors, including root errors
     try {
       await login(values.email, values.password);
       // Navigation will be handled by the AuthContext or can be done here if login is successful
     } catch (error) {
       console.error("Login failed on form:", error);
       const firebaseError = error as FirebaseError;
+      let errorMessage = "Ocurrió un problema al intentar iniciar sesión. Por favor, inténtelo de nuevo.";
+
       if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
-        toast({
-          title: "Error de Inicio de Sesión",
-          description: "El email o la contraseña son incorrectos. Por favor, verifique sus credenciales.",
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Error de Inicio de Sesión",
-          description: "Ocurrió un problema al intentar iniciar sesión. Por favor, inténtelo de nuevo.",
-          variant: "destructive",
-        });
+        errorMessage = "El email o la contraseña son incorrectos. Por favor, verifique sus credenciales.";
       }
+      
+      setError("root.serverError", { type: "manual", message: errorMessage });
+      toast({
+        title: "Error de Inicio de Sesión",
+        description: errorMessage,
+        variant: "destructive",
+      });
     }
   }
 
@@ -99,6 +100,14 @@ export default function LoginForm() {
                   </FormItem>
                 )}
               />
+
+              {errors.root?.serverError && (
+                <div className="flex items-center gap-2 text-sm font-medium text-destructive p-3 bg-destructive/10 border border-destructive/30 rounded-lg">
+                  <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+                  <span>{errors.root.serverError.message}</span>
+                </div>
+              )}
+
               <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Ingresando..." : "Ingresar"}
               </Button>
