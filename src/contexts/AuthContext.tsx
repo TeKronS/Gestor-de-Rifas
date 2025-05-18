@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth';
 import { app, db } from '@/lib/firebase'; // Import db
-import { doc, updateDoc, arrayUnion, serverTimestamp, collection, query, where, getDocs, type FirestoreError } from 'firebase/firestore'; // Firestore functions
+import { doc, updateDoc, arrayUnion, serverTimestamp, collection, query, where, getDocs, runTransaction, getDoc, setDoc, type FirestoreError } from 'firebase/firestore'; // Firestore functions
 
 interface AuthContextType {
   user: User | null;
@@ -23,7 +23,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const auth = getAuth(app); // Get the auth instance
+  const auth = getAuth(app); 
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -62,27 +62,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             const userDocRef = querySnapshot.docs[0].ref;
             const userDocId = querySnapshot.docs[0].id;
             console.log('[AuthContext] User document found in Firestore, ID:', userDocId);
-            console.log('[AuthContext] Attempting to update "Ultimo Ingreso" field...');
+            console.log('[AuthContext] Attempting to update "Ultimo Ingreso" field via transaction...');
             
-            await updateDoc(userDocRef, {
-              "Ultimo Ingreso": arrayUnion(serverTimestamp())
-            });
+            await runTransaction(db, async (transaction) => {
+              const userDocSnap = await transaction.get(userDocRef);
+              let newLoginTimesArray;
 
-            console.log('[AuthContext] Timestamp de "Ultimo Ingreso" actualizado exitosamente en Firestore para el usuario:', authUserUid, 'Document ID:', userDocId);
+              if (!userDocSnap.exists()) {
+                // Esto no debería ocurrir si la query anterior encontró un documento, pero es una salvaguarda.
+                console.warn(`[AuthContext] Document for user ${authUserUid} (Doc ID: ${userDocRef.id}) not found inside transaction. Creating it.`);
+                newLoginTimesArray = [serverTimestamp()];
+                transaction.set(userDocRef, {
+                    userID: authUserUid, // Asegúrate de que este campo se establezca si creas el documento
+                    "Ultimo Ingreso": newLoginTimesArray
+                });
+              } else {
+                  const userData = userDocSnap.data();
+                  const existingLogins = userData['Ultimo Ingreso'];
+
+                  if (existingLogins && Array.isArray(existingLogins)) {
+                      console.log('[AuthContext] "Ultimo Ingreso" is an array. Appending new timestamp.');
+                      newLoginTimesArray = [...existingLogins, serverTimestamp()];
+                  } else {
+                      if (existingLogins) {
+                          console.warn(`[AuthContext] Field "Ultimo Ingreso" for user ${authUserUid} (Doc ID: ${userDocRef.id}) exists but is not an array. It will be overwritten. Current value:`, existingLogins);
+                      } else {
+                          console.log('[AuthContext] "Ultimo Ingreso" field does not exist or is null. Initializing as new array.');
+                      }
+                      newLoginTimesArray = [serverTimestamp()];
+                  }
+                  transaction.update(userDocRef, { "Ultimo Ingreso": newLoginTimesArray });
+              }
+            });
+            console.log(`[AuthContext] "Ultimo Ingreso" (via transaction) actualizado para el usuario: ${authUserUid}, Document ID: ${userDocRef.id}`);
+
           } else {
-            console.warn(`[AuthContext] No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp de "Ultimo Ingreso". Verifica que el documento exista y que el campo 'userID' contenga el UID correcto.`);
+            console.warn(`[AuthContext] No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó "Ultimo Ingreso". Verifica que el documento exista y que el campo 'userID' contenga el UID correcto.`);
+            // Opcionalmente, podrías crear el documento aquí si esa es la lógica deseada.
+            // Ejemplo:
+            // const newUserDocRef = doc(db, 'Usuarios', authUserUid); // O un ID autogenerado
+            // await setDoc(newUserDocRef, { 
+            //   userID: authUserUid, 
+            //   "Ultimo Ingreso": [serverTimestamp()],
+            //   Nombre: "Usuario Nuevo" // Y otros campos por defecto
+            // });
+            // console.log(`[AuthContext] Documento creado para el nuevo usuario ${authUserUid} con "Ultimo Ingreso" inicial.`);
           }
         } catch (firestoreError) {
           const fsError = firestoreError as FirestoreError;
-          console.error('[AuthContext] Error al buscar o actualizar el documento del usuario en Firestore:', fsError);
-          if (fsError.code === 'invalid-argument' && fsError.message.includes('arrayUnion() called with invalid data. serverTimestamp()')) {
+          console.error('[AuthContext] Error al buscar o actualizar el documento del usuario en Firestore (transacción):', fsError);
+           if (fsError.code === 'invalid-argument' && fsError.message.includes('arrayUnion() called with invalid data. serverTimestamp()')) {
             console.warn("------------------------------------------------------------------------------------------");
-            console.warn("DETECCION DE ERROR COMÚN DE FIREBASE:");
-            console.warn("El error 'arrayUnion() called with invalid data. serverTimestamp() can only be used with update() and set()' usualmente significa que el campo 'Ultimo Ingreso' en tu base de datos Firestore NO es un array de Timestamps.");
-            console.warn("Por favor, ve a tu consola de Firebase -> Firestore Database -> Colección 'Usuarios' -> Documento afectado (mencionado en el error original).");
+            console.warn("DETECCION DE ERROR COMÚN DE FIREBASE (Aunque ya no usamos arrayUnion directamente, el problema de tipo de datos subyacente puede ser similar):");
+            console.warn("El error original indicaba que el campo 'Ultimo Ingreso' en tu base de datos Firestore NO es un array de Timestamps.");
+            console.warn("La lógica actual intenta corregir esto sobrescribiendo el campo si no es un array. Si el error persiste, revisa manualmente el tipo de dato en Firestore.");
+            console.warn("Por favor, ve a tu consola de Firebase -> Firestore Database -> Colección 'Usuarios' -> Documento afectado.");
             console.warn("Asegúrate de que el campo 'Ultimo Ingreso' sea de tipo 'array' y que sus elementos sean de tipo 'timestamp'.");
-            console.warn("Si el campo 'Ultimo Ingreso' tiene un tipo de dato incorrecto (ej. array de strings, o un string simple), debes corregirlo o eliminarlo para que Firebase lo cree correctamente.");
-            console.warn("La forma más sencilla de corregir esto para el documento afectado es eliminar el campo 'Ultimo Ingreso' y dejar que Firebase lo cree automáticamente en el próximo inicio de sesión.");
             console.warn("------------------------------------------------------------------------------------------");
           }
         }
@@ -99,7 +134,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = async (): Promise<void> => {
     await signOut(auth);
-    router.push('/');
+    router.push('/'); 
   };
 
   return (
