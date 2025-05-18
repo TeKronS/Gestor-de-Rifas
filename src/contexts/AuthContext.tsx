@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth';
 import { app, db } from '@/lib/firebase'; // Import db
-import { doc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore'; // Firestore functions
+import { doc, updateDoc, arrayUnion, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore'; // Firestore functions
 
 interface AuthContextType {
   user: User | null;
@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoading(false);
     });
     return () => unsubscribe(); // Clean up the subscription
-  }, [auth]); // Removed router from dependency array as it's used in login/logout methods directly
+  }, [auth]);
 
   const login = async (email: string, password?: string): Promise<void> => {
     // isLoading state for the form submission itself is handled by the form's own state (form.formState.isSubmitting)
@@ -51,15 +51,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       
       // Update Firestore "Usuarios" collection with last login timestamp
       if (userCredential.user) {
-        const userDocRef = doc(db, 'Usuarios', userCredential.user.uid);
+        const authUserUid = userCredential.user.uid;
+        // Query for the user document in 'Usuarios' collection based on a field matching the auth UID.
+        // IMPORTANTE: Asegúrate de que el campo "userID" (o como lo hayas llamado) exista en tus documentos de la colección "Usuarios"
+        // y que contenga el UID de autenticación de Firebase del usuario.
+        const usersCollectionRef = collection(db, 'Usuarios');
+        const q = query(usersCollectionRef, where("userID", "==", authUserUid)); 
+
         try {
-          await updateDoc(userDocRef, {
-            // Use quotes because the field name has a space
-            "Ultimo ingreso": arrayUnion(serverTimestamp()) 
-          });
-          console.log('Timestamp de último ingreso actualizado en Firestore.');
+          const querySnapshot = await getDocs(q);
+          if (!querySnapshot.empty) {
+            // Assuming userID is unique, so we take the first document found.
+            const userDocRef = querySnapshot.docs[0].ref;
+            await updateDoc(userDocRef, {
+              // Use quotes because the field name has a space
+              "Ultimo ingreso": arrayUnion(serverTimestamp()) 
+            });
+            console.log('Timestamp de último ingreso actualizado en Firestore.');
+          } else {
+            console.warn(`No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. No se actualizó el timestamp.`);
+            // Opcional: Aquí podrías crear el documento si esperas que no exista y quieres crearlo en el primer inicio de sesión.
+            // Por ahora, solo se muestra una advertencia.
+          }
         } catch (firestoreError) {
-          console.error('Error al actualizar timestamp en Firestore:', firestoreError);
+          console.error('Error al buscar o actualizar el documento del usuario en Firestore:', firestoreError);
           // Decide if this error should prevent login or just be logged.
           // For now, we log it and let the login proceed.
         }
