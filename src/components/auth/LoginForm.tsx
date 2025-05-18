@@ -10,6 +10,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { Mail, Lock } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast'; // Import useToast
+import type { FirebaseError } from 'firebase/app'; // Import FirebaseError for type checking
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Por favor ingrese un email válido.' }),
@@ -20,6 +22,7 @@ type LoginFormValues = z.infer<typeof formSchema>;
 
 export default function LoginForm() {
   const { login } = useAuth();
+  const { toast } = useToast(); // Initialize useToast
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -29,15 +32,26 @@ export default function LoginForm() {
   });
 
   async function onSubmit(values: LoginFormValues) {
+    form.clearErrors(); // Clear previous errors
     try {
       await login(values.email, values.password);
       // Navigation will be handled by the AuthContext or can be done here if login is successful
     } catch (error) {
-      // The AuthContext already logs the error and sets user to null.
-      // You can add a toast message here if desired for the user.
-      // For example, using useToast():
-      // toast({ title: "Error de Inicio de Sesión", description: "Sus credenciales son incorrectas.", variant: "destructive" });
       console.error("Login failed on form:", error);
+      const firebaseError = error as FirebaseError;
+      if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
+        toast({
+          title: "Error de Inicio de Sesión",
+          description: "El email o la contraseña son incorrectos. Por favor, verifique sus credenciales.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error de Inicio de Sesión",
+          description: "Ocurrió un problema al intentar iniciar sesión. Por favor, inténtelo de nuevo.",
+          variant: "destructive",
+        });
+      }
     }
   }
 
