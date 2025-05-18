@@ -5,8 +5,8 @@ import type { User } from '@/types';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { app, db } from '@/lib/firebase'; // Import db
-import { doc, updateDoc, arrayUnion, serverTimestamp, collection, query, where, getDocs, runTransaction, getDoc, setDoc, type FirestoreError } from 'firebase/firestore';
+import { app, db } from '@/lib/firebase'; 
+import { doc, updateDoc, arrayUnion, serverTimestamp, collection, query, where, getDocs, runTransaction, getDoc, setDoc, type FirestoreError, deleteField } from 'firebase/firestore';
 
 interface AuthContextType {
   user: User | null;
@@ -55,94 +55,98 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const usersCollectionRef = collection(db, 'Usuarios');
         const q = query(usersCollectionRef, where("userID", "==", authUserUid));
         console.log(`[AuthContext] Querying 'Usuarios' collection for document where 'userID' == '${authUserUid}'`);
-
+        
         const querySnapshot = await getDocs(q);
 
-        if (!querySnapshot.empty) {
-          const userDocRef = querySnapshot.docs[0].ref;
-          const userDocId = querySnapshot.docs[0].id;
-          console.log(`[AuthContext] User document found in Firestore, ID: ${userDocId}. Attempting to update "Ultimo Ingreso" via transaction...`);
+        await runTransaction(db, async (transaction) => {
+          if (!querySnapshot.empty) {
+            const userDocRef = querySnapshot.docs[0].ref;
+            const userDocId = querySnapshot.docs[0].id;
+            console.log(`[AuthContext] User document found in Firestore, ID: ${userDocId}. Attempting to update "Ultimo Ingreso" map via transaction...`);
             
-          try {
-            await runTransaction(db, async (transaction) => {
-              const userDocSnap = await transaction.get(userDocRef);
-
-              if (!userDocSnap.exists()) {
-                console.warn(`[AuthContext] Document for user ${authUserUid} (Doc ID: ${userDocRef.id}) NOT found inside transaction. This is unexpected if outer query found it. Attempting to create.`);
-                // Create the document with "Ultimo Ingreso" as an empty array first
-                transaction.set(userDocRef, {
-                  userID: authUserUid,
-                  Nombre: "Usuario (Creado en TX)", 
-                  "Ultimo Ingreso": [] 
-                });
-                // Then, update to add the serverTimestamp
-                transaction.update(userDocRef, {
-                  "Ultimo Ingreso": arrayUnion(serverTimestamp())
-                });
-                console.log(`[AuthContext] New user document CREATED and "Ultimo Ingreso" updated via transaction for ${authUserUid}.`);
-              } else {
-                const currentData = userDocSnap.data();
-                const ultimoIngresoField = currentData['Ultimo Ingreso'];
-                console.log(`[AuthContext] Document ${userDocRef.id} exists. Current 'Ultimo Ingreso' value:`, ultimoIngresoField);
-                console.log(`[AuthContext] Type of current 'Ultimo Ingreso':`, typeof ultimoIngresoField, '; IsArray:', Array.isArray(ultimoIngresoField));
-
-                if (!Array.isArray(ultimoIngresoField)) {
-                  console.warn(`[AuthContext] "Ultimo Ingreso" for user ${authUserUid} (Doc ID: ${userDocRef.id}) is not an array or does not exist. Initializing as empty array.`);
-                  // Make it an empty array first
-                  transaction.update(userDocRef, { "Ultimo Ingreso": [] });
-                }
-                // Now, add the new serverTimestamp to the (potentially just created/reset) array
-                transaction.update(userDocRef, {
-                  "Ultimo Ingreso": arrayUnion(serverTimestamp())
-                });
-                console.log(`[AuthContext] "Ultimo Ingreso" updated (or initialized and updated) via transaction for user: ${authUserUid}.`);
-              }
-            });
-            console.log(`[AuthContext] Transaction to update "Ultimo Ingreso" for ${authUserUid} (Doc ID: ${userDocRef.id}) committed successfully.`);
-          } catch (firestoreError) {
-            const fsError = firestoreError as FirestoreError;
-            console.error(`[AuthContext] Error executing transaction for "Ultimo Ingreso" (Doc ID: ${userDocRef.id}):`, fsError);
-            if (fsError.code === 'invalid-argument' && (fsError.message.includes('serverTimestamp() is not currently supported inside arrays') || fsError.message.includes('arrayUnion() called with invalid data'))) {
-                 console.warn("------------------------------------------------------------------------------------------");
-                 console.warn("DETECCION DE ERROR COMÚN DE FIREBASE (DENTRO DE TRANSACCIÓN):");
-                 console.warn("El error 'serverTimestamp() is not currently supported inside arrays' o 'arrayUnion() called with invalid data' DENTRO DE UNA TRANSACCIÓN al usar arrayUnion() es muy problemático.");
-                 console.warn("Esto usualmente significa que el campo 'Ultimo Ingreso' en tu base de datos Firestore NO es un array de Timestamps o está en un estado que arrayUnion no puede manejar con serverTimestamp().");
-                 console.warn("RECOMENDACIÓN URGENTE: Ve a tu consola de Firebase -> Firestore Database -> Colección 'Usuarios' -> Documento afectado (mencionado en el error original).");
-                 console.warn("VERIFICA el tipo del campo 'Ultimo Ingreso'. Si no es un array de Timestamps (o si no existe), ELIMINA EL CAMPO 'Ultimo Ingreso' de ese documento e intenta iniciar sesión de nuevo.");
-                 console.warn("La aplicación intentará recrearlo correctamente. Si el problema persiste, considera una estructura de datos diferente o contacta a soporte de Firebase.");
-                 console.warn("------------------------------------------------------------------------------------------");
-            } else if (fsError.code === 'aborted') {
-                console.warn('[AuthContext] Firestore transaction aborted, likely due to contention. User may need to retry login if "Ultimo Ingreso" update failed.');
+            const userDocSnap = await transaction.get(userDocRef);
+            if (!userDocSnap.exists()) {
+              // Esto no debería suceder si la query externa lo encontró, pero es una salvaguarda.
+              console.warn(`[AuthContext] Document ${userDocId} NOT found inside transaction. Creating new document for ${authUserUid}.`);
+              transaction.set(userDocRef, { // Usar userDocRef que ya tiene el ID correcto de la query
+                userID: authUserUid,
+                Nombre: "Usuario (Creado en TX)", 
+                "Ultimo Ingreso": { "id_1": serverTimestamp() } 
+              });
+              console.log(`[AuthContext] New user document CREATED and "Ultimo Ingreso" map initialized via transaction for ${authUserUid}.`);
+              return;
             }
-          }
-        } else {
-          console.warn(`[AuthContext] No se encontró un documento en 'Usuarios' con el campo 'userID' igual a: ${authUserUid}. Intentando crear nuevo documento...`);
-          const newUserDocRef = doc(collection(db, 'Usuarios')); 
-          try {
-            console.log(`[AuthContext] Attempting to create new document for user ${authUserUid} (ID: ${newUserDocRef.id}). Initializing "Ultimo Ingreso" as empty array.`);
-            // Step 1: Create document with empty array for "Ultimo Ingreso"
-            await setDoc(newUserDocRef, {
+
+            const currentData = userDocSnap.data();
+            let ultimoIngresoMap = currentData['Ultimo Ingreso'];
+
+            // Verificar si "Ultimo Ingreso" es un mapa. Si no, o no existe, se inicializa.
+            if (typeof ultimoIngresoMap !== 'object' || ultimoIngresoMap === null || Array.isArray(ultimoIngresoMap)) {
+              console.warn(`[AuthContext] "Ultimo Ingreso" for user ${authUserUid} (Doc ID: ${userDocId}) is not a map or does not exist. Initializing as a new map with id_1.`);
+              transaction.update(userDocRef, {
+                "Ultimo Ingreso": {
+                  "id_1": serverTimestamp()
+                }
+              });
+            } else {
+              // "Ultimo Ingreso" es un mapa, calcular el siguiente ID
+              const existingKeys = Object.keys(ultimoIngresoMap).filter(k => k.startsWith('id_'));
+              const existingIds = existingKeys.map(k => parseInt(k.substring(3), 10)).filter(n => !isNaN(n));
+              const nextIdNumber = existingIds.length > 0 ? Math.max(0, ...existingIds) + 1 : 1; // Math.max(0, ...) para evitar -Infinity si el array está vacío
+              const newKey = `id_${nextIdNumber}`;
+
+              console.log(`[AuthContext] "Ultimo Ingreso" is a map. Appending new entry with key: ${newKey}.`);
+              // Usar dot notation para agregar/actualizar un campo dentro del mapa
+              // Esto crea el campo si no existe dentro del mapa 'Ultimo Ingreso'
+              transaction.update(userDocRef, {
+                [`Ultimo Ingreso.${newKey}`]: serverTimestamp()
+              });
+            }
+            console.log(`[AuthContext] Transaction to update "Ultimo Ingreso" map for ${authUserUid} (Doc ID: ${userDocId}) prepared.`);
+
+          } else {
+            // El documento del usuario no existe, crearlo.
+            console.warn(`[AuthContext] No se encontró un documento en 'Usuarios' con 'userID' == ${authUserUid}. Creando nuevo documento (dentro de transacción)...`);
+            const newUserDocRef = doc(collection(db, 'Usuarios')); // Firestore generará un ID único para el nuevo documento
+            transaction.set(newUserDocRef, {
                 userID: authUserUid,
                 Nombre: "Usuario Nuevo (Actualizar Nombre)", 
-                "Ultimo Ingreso": [] 
+                "Ultimo Ingreso": {
+                    "id_1": serverTimestamp() // Primera entrada para el nuevo usuario
+                }
             });
-            // Step 2: Update the new document to add the serverTimestamp
-            await updateDoc(newUserDocRef, {
-                "Ultimo Ingreso": arrayUnion(serverTimestamp())
-            });
-            console.log(`[AuthContext] New document created for ${authUserUid} (ID: ${newUserDocRef.id}) and "Ultimo Ingreso" updated with initial login timestamp (2-step method).`);
-          } catch (newUserError) {
-             const fsNewUserError = newUserError as FirestoreError;
-             console.error(`[AuthContext] Error creating new user document or updating 'Ultimo Ingreso' for ${authUserUid} (ID: ${newUserDocRef.id}):`, fsNewUserError);
+            console.log(`[AuthContext] New document for ${authUserUid} (ID: ${newUserDocRef.id}) will be created with initial "Ultimo Ingreso" map entry.`);
           }
-        }
+        });
+        console.log(`[AuthContext] Transaction to update/create "Ultimo Ingreso" for ${authUserUid} committed successfully.`);
+
       } else {
         console.warn("[AuthContext] userCredential.user is null after successful login. This should not happen.");
       }
       router.push('/');
     } catch (error) {
-      console.error("Login failed in AuthContext:", error);
-      throw error; 
+      const firebaseError = error as FirebaseError;
+      console.error("[AuthContext] Login or Firestore update failed:", firebaseError);
+      // Manejo de errores de login (credenciales, etc.)
+      let errorMessage = "Ocurrió un problema al intentar iniciar sesión o actualizar datos. Por favor, inténtelo de nuevo.";
+      if (firebaseError.code) {
+        switch (firebaseError.code) {
+            case 'auth/invalid-credential':
+            case 'auth/user-not-found':
+            case 'auth/wrong-password':
+                errorMessage = "El email o la contraseña son incorrectos. Por favor, verifique sus credenciales.";
+                break;
+            // Aquí puedes añadir más casos de errores específicos de Firebase Auth si lo necesitas
+        }
+      }
+      // Se podría lanzar el error original para que LoginForm lo maneje si tiene un try/catch
+      // O manejarlo aquí con un toast, pero LoginForm ya tiene un toast para errores de login.
+      // Por ahora, solo se loguea el error de Firestore si ocurre dentro de la transacción y no es un error de login.
+      if (!['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(firebaseError.code)) {
+        // Error específico de Firestore durante la transacción.
+        console.error(`[AuthContext] Error específico de Firestore durante la transacción: ${firebaseError.message}`);
+      }
+      throw firebaseError; // Relanzar para que LoginForm lo capture y muestre toast de credenciales
     }
   };
 
@@ -165,4 +169,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
