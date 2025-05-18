@@ -56,6 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         // IMPORTANTE: Asegúrate de que el campo "userID" (o como lo hayas llamado) exista en tus documentos de la colección "Usuarios"
         // y que contenga el UID de autenticación de Firebase del usuario.
         const usersCollectionRef = collection(db, 'Usuarios');
+        // Asegúrate de que el campo para el UID en Firestore se llame 'userID' o ajústalo según sea necesario.
         const q = query(usersCollectionRef, where("userID", "==", authUserUid)); 
 
         try {
@@ -63,9 +64,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           if (!querySnapshot.empty) {
             // Assuming userID is unique, so we take the first document found.
             const userDocRef = querySnapshot.docs[0].ref;
+            // Usa el nombre exacto del campo como está en Firestore, incluyendo mayúsculas/minúsculas y espacios.
             await updateDoc(userDocRef, {
-              // Use quotes because the field name has a space
-              "Ultimo ingreso": arrayUnion(serverTimestamp()) 
+              "Ultimo Ingreso": arrayUnion(serverTimestamp()) 
             });
             console.log('Timestamp de último ingreso actualizado en Firestore.');
           } else {
