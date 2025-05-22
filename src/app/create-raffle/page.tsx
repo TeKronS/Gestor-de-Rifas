@@ -52,15 +52,15 @@ export default function CreateRafflePage() {
       }
       const shuffledTicketNumbers = shuffleArray(ticketNumbers);
 
-      // Initialize payment summary map
+      // Initialize payment summary map with empty maps for each status
       const initialPaymentSummary: PaymentSummary = {
-        pending: 0,
-        late: 0,
-        confirmed: 0,
-        invalid_date: 0,
-        invalid_amount: 0,
-        null_reference: 0,
-        rejected: 0,
+        pending: {},
+        late: {},
+        confirmed: {},
+        invalid_date: {},
+        invalid_amount: {},
+        null_reference: {},
+        rejected: {},
       };
 
       const raffleToCreate = {

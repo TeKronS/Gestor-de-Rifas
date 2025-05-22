@@ -19,7 +19,7 @@ export interface Prize {
 
 // Define a type for the payment summary map
 export type PaymentSummary = {
-  [key in PaymentStatus]: number; // Using number for counts, can be changed if arrays of IDs are needed
+  [key in PaymentStatus]: Record<string, any>; // Cada estado es ahora un mapa
 };
 
 export interface Raffle {
