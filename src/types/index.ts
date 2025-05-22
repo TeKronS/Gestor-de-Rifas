@@ -28,6 +28,7 @@ export interface Raffle {
   createdAt: Date; // Will be a Firestore Timestamp, converted to Date on fetch
   ticketsSold: number;
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
+  purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
 }
 
 export interface Ticket {
@@ -76,3 +77,4 @@ export interface Winner extends WinnerFormData {
   prizeName: string; // Denormalized for display
   createdAt: Date;
 }
+

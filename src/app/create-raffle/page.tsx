@@ -61,6 +61,7 @@ export default function CreateRafflePage() {
         createdAt: serverTimestamp(),
         ticketsSold: 0,
         availableTicketNumbers: shuffledTicketNumbers, // Add shuffled ticket numbers
+        purchasedTicketNumbers: [], // Initialize empty array for sold tickets
       };
 
       const docRef = await addDoc(collection(db, "Rifas"), raffleToCreate);
@@ -97,3 +98,4 @@ export default function CreateRafflePage() {
     </ProtectedRoute>
   );
 }
+
