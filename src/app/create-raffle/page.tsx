@@ -2,7 +2,7 @@
 "use client";
 
 import RaffleForm from '@/components/raffles/RaffleForm';
-import type { RaffleFormData } from '@/types';
+import type { RaffleFormData, PaymentSummary } from '@/types';
 // import { createRaffle } from '@/lib/raffles'; // No longer using mock
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -14,6 +14,7 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid'; // For prize IDs
+import type { PaymentStatus } from '@/services/payment';
 
 // Helper function to format ticket numbers with leading zeros
 function formatTicketNumber(number: number, totalTickets: 999 | 9999): string {
@@ -51,6 +52,17 @@ export default function CreateRafflePage() {
       }
       const shuffledTicketNumbers = shuffleArray(ticketNumbers);
 
+      // Initialize payment summary map
+      const initialPaymentSummary: PaymentSummary = {
+        pending: 0,
+        late: 0,
+        confirmed: 0,
+        invalid_date: 0,
+        invalid_amount: 0,
+        null_reference: 0,
+        rejected: 0,
+      };
+
       const raffleToCreate = {
         title: data.title,
         ticketQuantity: data.ticketQuantity,
@@ -62,6 +74,7 @@ export default function CreateRafflePage() {
         ticketsSold: 0,
         availableTicketNumbers: shuffledTicketNumbers, // Add shuffled ticket numbers
         purchasedTicketNumbers: [], // Initialize empty array for sold tickets
+        paymentSummary: initialPaymentSummary, // Add initialized payment summary
       };
 
       const docRef = await addDoc(collection(db, "Rifas"), raffleToCreate);

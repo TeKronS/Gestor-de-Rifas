@@ -17,6 +17,11 @@ export interface Prize {
   raffleId?: string; // Made optional as it's redundant for embedded prizes
 }
 
+// Define a type for the payment summary map
+export type PaymentSummary = {
+  [key in PaymentStatus]: number; // Using number for counts, can be changed if arrays of IDs are needed
+};
+
 export interface Raffle {
   id: string;
   title: string;
@@ -29,6 +34,7 @@ export interface Raffle {
   ticketsSold: number;
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
   purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
+  paymentSummary: PaymentSummary; // New field for payment status summary
 }
 
 export interface Ticket {
