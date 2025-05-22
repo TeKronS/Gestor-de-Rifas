@@ -1,8 +1,9 @@
+
 "use client";
 
 import RaffleForm from '@/components/raffles/RaffleForm';
 import type { RaffleFormData } from '@/types';
-import { createRaffle } from '@/lib/raffles';
+// import { createRaffle } from '@/lib/raffles'; // No longer using mock
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
@@ -10,6 +11,9 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
+import { db } from '@/lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid'; // For prize IDs
 
 export default function CreateRafflePage() {
   const router = useRouter();
@@ -19,18 +23,35 @@ export default function CreateRafflePage() {
   const handleSubmit = async (data: RaffleFormData) => {
     setIsLoading(true);
     try {
-      const newRaffle = await createRaffle(data);
+      const prizesForFirestore = data.prizes.map((prizeData) => ({
+        ...prizeData,
+        id: uuidv4(), // Generate unique ID for each prize
+      }));
+
+      const raffleToCreate = {
+        title: data.title,
+        ticketQuantity: data.ticketQuantity,
+        price: data.price,
+        minTicketsPerPurchase: data.minTicketsPerPurchase,
+        closeDate: data.closeDate || null, // Firestore handles undefined as null, or explicitly null
+        prizes: prizesForFirestore,
+        createdAt: serverTimestamp(),
+        ticketsSold: 0,
+      };
+
+      const docRef = await addDoc(collection(db, "Rifas"), raffleToCreate);
+      
       toast({
         title: "Rifa Creada Exitosamente",
-        description: `La rifa "${newRaffle.title}" ha sido creada.`,
+        description: `La rifa "${raffleToCreate.title}" ha sido creada con ID: ${docRef.id}.`,
         variant: "default",
       });
       router.push('/manage-raffles');
     } catch (error) {
-      console.error("Error creating raffle:", error);
+      console.error("Error creating raffle in Firestore:", error);
       toast({
         title: "Error al Crear Rifa",
-        description: "Hubo un problema al intentar crear la rifa. Por favor, inténtelo de nuevo.",
+        description: (error instanceof Error ? error.message : "Hubo un problema al intentar crear la rifa. Por favor, inténtelo de nuevo."),
         variant: "destructive",
       });
     } finally {

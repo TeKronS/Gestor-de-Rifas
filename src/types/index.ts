@@ -14,7 +14,7 @@ export interface Prize {
   brand?: string;
   model?: string;
   serial?: string;
-  raffleId: string;
+  raffleId?: string; // Made optional as it's redundant for embedded prizes
 }
 
 export interface Raffle {
@@ -23,11 +23,10 @@ export interface Raffle {
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
-  closeDate?: Date;
+  closeDate?: Date | null; // Firestore will store null if undefined, Date if provided
   prizes: Prize[];
-  createdAt: Date;
+  createdAt: Date; // Will be a Firestore Timestamp, converted to Date on fetch
   ticketsSold: number;
-  // totalRevenue: number; // This was added previously
 }
 
 export interface Ticket {
