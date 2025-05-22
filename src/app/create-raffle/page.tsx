@@ -3,7 +3,6 @@
 
 import RaffleForm from '@/components/raffles/RaffleForm';
 import type { RaffleFormData, PaymentSummary } from '@/types';
-// import { createRaffle } from '@/lib/raffles'; // No longer using mock
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
@@ -12,9 +11,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, runTransaction, serverTimestamp, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid'; // For prize IDs
-import type { PaymentStatus } from '@/services/payment';
 
 // Helper function to format ticket numbers with leading zeros
 function formatTicketNumber(number: number, totalTickets: 999 | 9999): string {
@@ -40,53 +38,72 @@ export default function CreateRafflePage() {
   const handleSubmit = async (data: RaffleFormData) => {
     setIsLoading(true);
     try {
-      const prizesForFirestore = data.prizes.map((prizeData) => ({
-        ...prizeData,
-        id: uuidv4(), // Generate unique ID for each prize
-      }));
+      const counterRef = doc(db, "counters", "rafflesCounter");
+      const newRaffleId = await runTransaction(db, async (transaction) => {
+        const counterDoc = await transaction.get(counterRef);
+        let currentNumericId = 0;
+        if (counterDoc.exists()) {
+          currentNumericId = counterDoc.data()?.currentId || 0;
+        } else {
+          // Initialize counter if it doesn't exist
+          transaction.set(counterRef, { currentId: 0 });
+        }
+        
+        const nextNumericId = currentNumericId + 1;
+        const formattedRaffleId = `raffleid${String(nextNumericId).padStart(5, '0')}`;
+        
+        transaction.update(counterRef, { currentId: nextNumericId });
 
-      // Generate and shuffle ticket numbers
-      const ticketNumbers: string[] = [];
-      for (let i = 1; i <= data.ticketQuantity; i++) {
-        ticketNumbers.push(formatTicketNumber(i, data.ticketQuantity));
-      }
-      const shuffledTicketNumbers = shuffleArray(ticketNumbers);
+        const prizesForFirestore = data.prizes.map((prizeData) => ({
+          ...prizeData,
+          id: uuidv4(),
+        }));
 
-      // Initialize payment summary map with empty maps for each status
-      const initialPaymentSummary: PaymentSummary = {
-        pending: {},
-        late: {},
-        confirmed: {},
-        invalid_date: {},
-        invalid_amount: {},
-        null_reference: {},
-        rejected: {},
-      };
+        const ticketNumbers: string[] = [];
+        for (let i = 1; i <= data.ticketQuantity; i++) {
+          ticketNumbers.push(formatTicketNumber(i, data.ticketQuantity));
+        }
+        const shuffledTicketNumbers = shuffleArray(ticketNumbers);
 
-      const raffleToCreate = {
-        title: data.title,
-        ticketQuantity: data.ticketQuantity,
-        price: data.price,
-        minTicketsPerPurchase: data.minTicketsPerPurchase,
-        closeDate: data.closeDate || null, // Firestore handles undefined as null, or explicitly null
-        prizes: prizesForFirestore,
-        createdAt: serverTimestamp(),
-        ticketsSold: 0,
-        availableTicketNumbers: shuffledTicketNumbers, // Add shuffled ticket numbers
-        purchasedTicketNumbers: [], // Initialize empty array for sold tickets
-        paymentSummary: initialPaymentSummary, // Add initialized payment summary
-      };
+        const initialPaymentSummary: PaymentSummary = {
+          pending: {},
+          late: {},
+          confirmed: {},
+          invalid_date: {},
+          invalid_amount: {},
+          null_reference: {},
+          rejected: {},
+        };
 
-      const docRef = await addDoc(collection(db, "Rifas"), raffleToCreate);
+        const raffleToCreate = {
+          title: data.title,
+          ticketQuantity: data.ticketQuantity,
+          price: data.price,
+          minTicketsPerPurchase: data.minTicketsPerPurchase,
+          closeDate: data.closeDate || null,
+          prizes: prizesForFirestore,
+          createdAt: serverTimestamp(),
+          ticketsSold: 0,
+          availableTicketNumbers: shuffledTicketNumbers,
+          purchasedTicketNumbers: [],
+          paymentSummary: initialPaymentSummary,
+          // No incluir 'id' aquí, se usará formattedRaffleId como ID del documento
+        };
+
+        const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
+        transaction.set(newRaffleDocRef, raffleToCreate);
+        
+        return formattedRaffleId;
+      });
       
       toast({
         title: "Rifa Creada Exitosamente",
-        description: `La rifa "${raffleToCreate.title}" ha sido creada con ID: ${docRef.id}. Se generaron ${shuffledTicketNumbers.length} números de ticket.`,
+        description: `La rifa "${data.title}" ha sido creada con ID: ${newRaffleId}. Se generaron ${data.ticketQuantity} números de ticket.`,
         variant: "default",
       });
       router.push('/manage-raffles');
     } catch (error) {
-      console.error("Error creating raffle in Firestore:", error);
+      console.error("Error creating raffle with sequential ID in Firestore:", error);
       toast({
         title: "Error al Crear Rifa",
         description: (error instanceof Error ? error.message : "Hubo un problema al intentar crear la rifa. Por favor, inténtelo de nuevo."),
@@ -111,4 +128,3 @@ export default function CreateRafflePage() {
     </ProtectedRoute>
   );
 }
-
