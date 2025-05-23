@@ -77,6 +77,7 @@ export default function CreateRafflePage() {
 
         const raffleToCreate = {
           title: data.title,
+          imageUrl: data.imageUrl || null, // Add imageUrl, default to null if empty
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,

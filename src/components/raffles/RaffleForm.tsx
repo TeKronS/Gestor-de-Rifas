@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon } from 'lucide-react';
 import type { RaffleFormData, PrizeFormData } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -29,6 +29,7 @@ const prizeSchema = z.object({
 
 const raffleFormSchema = z.object({
   title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
+  imageUrl: z.string().url({ message: "Por favor ingrese una URL válida para la imagen." }).optional().or(z.literal('')),
   ticketQuantity: z.union([
     z.literal(999),
     z.literal(9999),
@@ -54,6 +55,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     resolver: zodResolver(raffleFormSchema),
     defaultValues: initialData || {
       title: '',
+      imageUrl: '',
       ticketQuantity: 999,
       price: 1, // Default to 1
       minTicketsPerPurchase: 1,
@@ -99,6 +101,28 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                   <FormControl>
                     <Input placeholder="Ej: Rifa Increíble de Fin de Año" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>URL de la Imagen de la Rifa (Opcional)</FormLabel>
+                  <div className="relative">
+                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <FormControl>
+                      <Input 
+                        type="text" 
+                        placeholder="https://ejemplo.com/imagen-rifa.png" 
+                        {...field} 
+                        className="pl-10" 
+                      />
+                    </FormControl>
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}
@@ -305,4 +329,3 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     </Card>
   );
 }
-

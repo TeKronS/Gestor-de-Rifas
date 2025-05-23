@@ -35,6 +35,7 @@ export interface Raffle {
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
   purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
   paymentSummary: PaymentSummary; // New field for payment status summary
+  imageUrl?: string; // Optional image URL for the raffle
 }
 
 export interface Ticket {
@@ -64,6 +65,7 @@ export interface RaffleFormData {
   minTicketsPerPurchase: number;
   closeDate?: Date;
   prizes: PrizeFormData[];
+  imageUrl?: string; // Optional image URL for the raffle
 }
 
 // Schema for Winner Form
@@ -83,4 +85,3 @@ export interface Winner extends WinnerFormData {
   prizeName: string; // Denormalized for display
   createdAt: Date;
 }
-
