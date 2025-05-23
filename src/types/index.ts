@@ -14,17 +14,18 @@ export interface Prize {
   brand?: string;
   model?: string;
   serial?: string;
-  raffleId?: string; // Made optional as it's redundant for embedded prizes
+  raffleId?: string; 
 }
 
 // Define a type for the payment summary map
 export type PaymentSummary = {
-  [key in PaymentStatus]: Record<string, any>; // Cada estado es ahora un mapa
+  [key in PaymentStatus]: Record<string, any>; 
 };
 
 export interface Raffle {
   id: string;
   title: string;
+  imageUrl: string; // Made mandatory
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
@@ -34,8 +35,7 @@ export interface Raffle {
   ticketsSold: number;
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
   purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
-  paymentSummary: PaymentSummary; // New field for payment status summary
-  imageUrl?: string; // Optional image URL for the raffle
+  paymentSummary: PaymentSummary; 
 }
 
 export interface Ticket {
@@ -60,12 +60,12 @@ export interface PrizeFormData {
 }
 export interface RaffleFormData {
   title: string;
+  imageUrl: string; // Made mandatory
   ticketQuantity: Raffle['ticketQuantity'];
   price: number;
   minTicketsPerPurchase: number;
   closeDate?: Date;
   prizes: PrizeFormData[];
-  imageUrl?: string; // Optional image URL for the raffle
 }
 
 // Schema for Winner Form
@@ -85,3 +85,4 @@ export interface Winner extends WinnerFormData {
   prizeName: string; // Denormalized for display
   createdAt: Date;
 }
+

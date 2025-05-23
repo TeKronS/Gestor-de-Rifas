@@ -77,7 +77,7 @@ export default function CreateRafflePage() {
 
         const raffleToCreate = {
           title: data.title,
-          imageUrl: data.imageUrl || null, // Add imageUrl, default to null if empty
+          imageUrl: data.imageUrl, // Now mandatory
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,
@@ -88,7 +88,6 @@ export default function CreateRafflePage() {
           availableTicketNumbers: shuffledTicketNumbers,
           purchasedTicketNumbers: [],
           paymentSummary: initialPaymentSummary,
-          // No incluir 'id' aquí, se usará formattedRaffleId como ID del documento
         };
 
         const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
@@ -129,3 +128,4 @@ export default function CreateRafflePage() {
     </ProtectedRoute>
   );
 }
+

@@ -29,7 +29,7 @@ const prizeSchema = z.object({
 
 const raffleFormSchema = z.object({
   title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
-  imageUrl: z.string().url({ message: "Por favor ingrese una URL válida para la imagen." }).optional().or(z.literal('')),
+  imageUrl: z.string().min(1, { message: "La URL de la imagen es obligatoria." }).url({ message: "Por favor ingrese una URL válida para la imagen." }),
   ticketQuantity: z.union([
     z.literal(999),
     z.literal(9999),
@@ -55,9 +55,9 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     resolver: zodResolver(raffleFormSchema),
     defaultValues: initialData || {
       title: '',
-      imageUrl: '',
+      imageUrl: '', // Will be caught by validation if submitted empty
       ticketQuantity: 999,
-      price: 1, // Default to 1
+      price: 1, 
       minTicketsPerPurchase: 1,
       prizes: [{ name: '', brand: '', model: '', serial: '' }],
     },
@@ -111,7 +111,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
               name="imageUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>URL de la Imagen de la Rifa (Opcional)</FormLabel>
+                  <FormLabel>URL de la Imagen de la Rifa *</FormLabel>
                   <div className="relative">
                     <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <FormControl>
@@ -329,3 +329,4 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     </Card>
   );
 }
+
