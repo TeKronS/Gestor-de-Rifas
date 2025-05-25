@@ -95,7 +95,7 @@ export default function ManageWinnersPage() {
                       <p className="text-xs text-muted-foreground pt-1">ID Ganador: {winner.id}</p>
                     </CardContent>
                     <CardFooter className="border-t pt-4">
-                      <Button asChild variant="outline" className="w-full shadow-md hover:shadow-lg transition-shadow">
+                      <Button asChild variant="secondary" className="w-full shadow-md hover:shadow-lg transition-shadow">
                         <Link href={`/manage-winners/${winner.id}/edit`}>
                           <Edit className="mr-2 h-4 w-4" />
                           Editar Ganador
@@ -112,3 +112,4 @@ export default function ManageWinnersPage() {
     </ProtectedRoute>
   );
 }
+
