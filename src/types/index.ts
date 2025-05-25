@@ -80,9 +80,9 @@ export const winnerFormSchema = z.object({
 export type WinnerFormData = z.infer<typeof winnerFormSchema>;
 
 export interface Winner extends WinnerFormData {
-  id: string;
+  id: string; // This will be the Firestore document ID like winner0001
   raffleTitle: string; // Denormalized for display
   prizeName: string; // Denormalized for display
-  createdAt: Date;
+  createdAt: Date; // Firestore Timestamp converted to Date
+  // awardDate is already part of WinnerFormData as Date
 }
-

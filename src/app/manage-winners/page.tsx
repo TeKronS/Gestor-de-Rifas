@@ -8,11 +8,11 @@ import { ArrowLeft, Edit, Gift, CalendarDays as CalendarIcon, Ticket as TicketIc
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { Winner } from '@/types';
-import { getWinners } from '@/lib/raffles';
+import { getWinners } from '@/lib/raffles'; // This will now fetch from Firestore
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import Image from 'next/image'; // Using next/image for potential optimization if URLs were external
+// import Image from 'next/image'; // Using img tag directly for simplicity with potentially internal/external URLs
 
 export default function ManageWinnersPage() {
   const [winners, setWinners] = useState<Winner[]>([]);
@@ -66,11 +66,13 @@ export default function ManageWinnersPage() {
                 {winners.map((winner) => (
                   <Card key={winner.id} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
                     <div className="relative w-full h-48 bg-muted">
+                      {/* Using img tag directly */}
                       <img 
                         src={winner.winnerImage} 
                         alt={`Ganador de ${winner.raffleTitle}`}
                         className="object-contain w-full h-full" 
                         data-ai-hint="person award celebration"
+                        onError={(e) => (e.currentTarget.src = 'https://placehold.co/300x200.png?text=Error+Imagen')}
                       />
                     </div>
                     <CardHeader>
@@ -82,14 +84,15 @@ export default function ManageWinnersPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm flex-grow">
-                      <div className="flex items-center">
-                        <CalendarIcon className="mr-2 h-4 w-4 text-accent" />
-                        Fecha Premiación: {format(new Date(winner.awardDate), "PPP", { locale: es })}
-                      </div>
-                      <div className="flex items-center">
+                       <div className="flex items-center">
                         <TicketIcon className="mr-2 h-4 w-4 text-accent" />
                         Ticket Ganador: {winner.winningTicketNumber}
                       </div>
+                      <div className="flex items-center">
+                        <CalendarIcon className="mr-2 h-4 w-4 text-accent" />
+                        Fecha Premiación: {winner.awardDate ? format(new Date(winner.awardDate), "PPP", { locale: es }) : 'N/A'}
+                      </div>
+                      <p className="text-xs text-muted-foreground pt-1">ID Ganador: {winner.id}</p>
                     </CardContent>
                     <CardFooter className="border-t pt-4">
                       <Button asChild variant="outline" className="w-full shadow-md hover:shadow-lg transition-shadow">

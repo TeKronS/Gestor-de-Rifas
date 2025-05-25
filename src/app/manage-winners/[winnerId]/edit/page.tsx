@@ -19,9 +19,12 @@ import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import type { Raffle, Prize, Winner } from '@/types';
 import { winnerFormSchema, type WinnerFormData } from '@/types';
-import { getRaffles, getWinnerById, updateWinner } from '@/lib/raffles';
+// getRaffles, getWinnerById, updateWinner will now fetch/update from Firestore
+import { getRaffles, getWinnerById, updateWinner } from '@/lib/raffles'; 
 import { cn } from '@/lib/utils';
 import { useParams, useRouter } from 'next/navigation';
+import { Timestamp } from 'firebase/firestore';
+
 
 export default function EditWinnerPage() {
   const { toast } = useToast();
@@ -37,7 +40,7 @@ export default function EditWinnerPage() {
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
-    defaultValues: {
+    defaultValues: { // These will be overridden by fetched data
       raffleId: '',
       prizeId: '',
       winningTicketNumber: '',
@@ -48,24 +51,35 @@ export default function EditWinnerPage() {
 
   useEffect(() => {
     async function loadInitialData() {
+      if (!winnerId) {
+        toast({ title: "Error", description: "ID de ganador no proporcionado.", variant: "destructive" });
+        router.push('/manage-winners');
+        return;
+      }
       setIsLoadingData(true);
       try {
         const [fetchedRaffles, fetchedWinner] = await Promise.all([
           getRaffles(),
-          getWinnerById(winnerId)
+          getWinnerById(winnerId) 
         ]);
         
         setRaffles(fetchedRaffles);
 
         if (fetchedWinner) {
           setWinnerToEdit(fetchedWinner);
-          const awardDate = typeof fetchedWinner.awardDate === 'string' 
-                            ? parseISO(fetchedWinner.awardDate) 
-                            : fetchedWinner.awardDate;
+          // Ensure awardDate is a JavaScript Date object for the form
+          const awardDate = fetchedWinner.awardDate instanceof Timestamp 
+                            ? fetchedWinner.awardDate.toDate()
+                            : (typeof fetchedWinner.awardDate === 'string' 
+                                ? parseISO(fetchedWinner.awardDate) 
+                                : new Date(fetchedWinner.awardDate)); // Fallback for JS Date or string
 
           form.reset({
-            ...fetchedWinner,
+            raffleId: fetchedWinner.raffleId,
+            prizeId: fetchedWinner.prizeId,
+            winningTicketNumber: fetchedWinner.winningTicketNumber,
             awardDate: awardDate,
+            winnerImage: fetchedWinner.winnerImage,
           });
 
           const initialRaffle = fetchedRaffles.find(r => r.id === fetchedWinner.raffleId);
@@ -78,15 +92,13 @@ export default function EditWinnerPage() {
           router.push('/manage-winners');
         }
       } catch (error) {
-        console.error("Error fetching data:", error);
+        console.error("Error fetching data for edit:", error);
         toast({ title: "Error", description: "No se pudieron cargar los datos para editar.", variant: "destructive" });
       } finally {
         setIsLoadingData(false);
       }
     }
-    if (winnerId) {
-      loadInitialData();
-    }
+    loadInitialData();
   }, [winnerId, toast, router, form]);
 
   const selectedRaffleId = form.watch('raffleId');
@@ -95,6 +107,7 @@ export default function EditWinnerPage() {
     if (selectedRaffleId && raffles.length > 0) {
       const raffle = raffles.find(r => r.id === selectedRaffleId);
       setSelectedRafflePrizes(raffle ? raffle.prizes : []);
+      // If raffle changes and it's different from the original winner's raffle, reset prizeId
       if (winnerToEdit && selectedRaffleId !== winnerToEdit.raffleId) {
          form.setValue('prizeId', ''); 
       }
@@ -104,12 +117,14 @@ export default function EditWinnerPage() {
   }, [selectedRaffleId, raffles, form, winnerToEdit]);
 
   const onSubmit = async (data: WinnerFormData) => {
+    if (!winnerId) return;
     setIsSubmitting(true);
     try {
-      await updateWinner(winnerId, data, raffles);
+      // Pass allRaffles so updateWinner can denormalize raffleTitle and prizeName
+      await updateWinner(winnerId, data, raffles); 
       toast({
         title: "Ganador Actualizado",
-        description: `El ganador con el ticket ${data.winningTicketNumber} ha sido actualizado exitosamente.`,
+        description: `El ganador con ID ${winnerId} ha sido actualizado exitosamente.`,
         variant: "default"
       });
       router.push('/manage-winners');
@@ -135,7 +150,7 @@ export default function EditWinnerPage() {
      return (
       <ProtectedRoute>
         <div className="text-center py-10">
-            <p>Ganador no encontrado. Redirigiendo...</p>
+            <p>Ganador no encontrado o error al cargar. Redirigiendo...</p>
         </div>
       </ProtectedRoute>
      )
@@ -154,7 +169,7 @@ export default function EditWinnerPage() {
           <CardHeader>
             <CardTitle className="text-3xl font-bold text-primary flex items-center">
               <Edit className="mr-3 h-8 w-8 text-accent" />
-              Editar Ganador
+              Editar Ganador (ID: {winnerId})
             </CardTitle>
             <CardDescription>
               Modifique la información del ganador y guarde los cambios.
@@ -169,10 +184,10 @@ export default function EditWinnerPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Seleccionar Rifa *</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ''} disabled={isLoadingData}>
+                      <Select onValueChange={field.onChange} value={field.value || ''} disabled={isLoadingData || raffles.length === 0}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder={isLoadingData ? "Cargando..." : "Elija una rifa"} />
+                            <SelectValue placeholder={isLoadingData ? "Cargando..." : (raffles.length === 0 ? "No hay rifas" : "Elija una rifa")} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -200,7 +215,7 @@ export default function EditWinnerPage() {
                                 !selectedRaffleId 
                                 ? "Seleccione una rifa primero" 
                                 : selectedRafflePrizes.length === 0 
-                                ? "Esta rifa no tiene premios definidos" 
+                                ? "Esta rifa no tiene premios" 
                                 : "Elija un premio"
                               } 
                             />
@@ -290,7 +305,9 @@ export default function EditWinnerPage() {
                       </div>
                        {field.value && winnerFormSchema.shape.winnerImage.safeParse(field.value).success && (
                         <div className="mt-4 relative w-40 h-40 sm:w-48 sm:h-48 border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
-                          <img src={field.value} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
+                          <img src={field.value} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" 
+                           onError={(e) => (e.currentTarget.src = 'https://placehold.co/300x200.png?text=Error+URL')}
+                          />
                         </div>
                       )}
                       <FormMessage />

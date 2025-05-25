@@ -19,8 +19,10 @@ import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import type { Raffle, Prize } from '@/types';
 import { winnerFormSchema, type WinnerFormData } from '@/types'; 
-import { getRaffles, createWinner } from '@/lib/raffles';
+import { getRaffles } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
+import { db } from '@/lib/firebase';
+import { collection, doc, runTransaction, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
 
 export default function AddWinnersPage() {
   const { toast } = useToast();
@@ -71,10 +73,51 @@ export default function AddWinnersPage() {
   const onSubmit = async (data: WinnerFormData) => {
     setIsSubmitting(true);
     try {
-      await createWinner(data, raffles); 
+      const raffle = raffles.find(r => r.id === data.raffleId);
+      if (!raffle) {
+        toast({ title: "Error", description: "Rifa no encontrada.", variant: "destructive" });
+        setIsSubmitting(false);
+        return;
+      }
+      const prize = raffle.prizes.find(p => p.id === data.prizeId);
+      if (!prize) {
+        toast({ title: "Error", description: "Premio no encontrado.", variant: "destructive" });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const counterRef = doc(db, "counters", "winnersCounter");
+      const formattedWinnerId = await runTransaction(db, async (transaction) => {
+        const counterDoc = await transaction.get(counterRef);
+        let currentNumericId = 0;
+        if (counterDoc.exists()) {
+          currentNumericId = counterDoc.data()?.currentId || 0;
+        } else {
+          transaction.set(counterRef, { currentId: 0 });
+        }
+        
+        const nextNumericId = currentNumericId + 1;
+        const generatedId = `winner${String(nextNumericId).padStart(4, '0')}`;
+        
+        transaction.update(counterRef, { currentId: nextNumericId });
+
+        const winnerDataForFirestore = {
+          ...data,
+          raffleTitle: raffle.title,
+          prizeName: prize.name,
+          awardDate: Timestamp.fromDate(data.awardDate),
+          createdAt: serverTimestamp(),
+        };
+
+        const newWinnerDocRef = doc(db, "Ganadores", generatedId);
+        transaction.set(newWinnerDocRef, winnerDataForFirestore);
+        
+        return generatedId;
+      });
+      
       toast({
         title: "Ganador Registrado",
-        description: `El ganador con el ticket ${data.winningTicketNumber} ha sido registrado exitosamente.`,
+        description: `El ganador con ID ${formattedWinnerId} y ticket ${data.winningTicketNumber} ha sido registrado exitosamente.`,
         variant: "default"
       });
       form.reset({
