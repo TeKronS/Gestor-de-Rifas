@@ -72,7 +72,12 @@ export interface RaffleFormData {
 export const winnerFormSchema = z.object({
   raffleId: z.string().min(1, "Debe seleccionar una rifa."),
   prizeId: z.string().min(1, "Debe seleccionar un premio."),
-  winningTicketNumber: z.string().min(1, "El número del ticket ganador es obligatorio.").max(10, "El número de ticket no debe exceder los 10 caracteres."),
+  winningTicketNumber: z.string()
+    .regex(/^\d{4}$/, "El número de ticket debe ser de 4 dígitos numéricos (Ej: 0001, 0123, 9999).")
+    .refine(val => {
+      const num = parseInt(val, 10);
+      return num >= 1 && num <= 9999;
+    }, { message: "El número de ticket debe estar entre 0001 y 9999." }),
   awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
   winnerImage: z.string().min(1, "La URL de la imagen del ganador es obligatoria.").url({ message: "Por favor ingrese una URL válida para la imagen." }),
 });
@@ -86,3 +91,4 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
+

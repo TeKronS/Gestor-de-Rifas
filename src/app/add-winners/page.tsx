@@ -228,7 +228,7 @@ export default function AddWinnersPage() {
                       <div className="relative">
                           <TicketIconLucide className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <FormControl>
-                          <Input placeholder="Ej: 001 o 1234" {...field} className="pl-10" />
+                          <Input placeholder="0001 - 9999" {...field} className="pl-10" maxLength={4} />
                           </FormControl>
                       </div>
                       <FormMessage />
