@@ -74,10 +74,9 @@ export default function EditWinnerPage() {
             awardDateToSet = fetchedWinner.awardDate.toDate();
           } else if (typeof fetchedWinner.awardDate === 'string') {
             awardDateToSet = parseISO(fetchedWinner.awardDate);
-          } else if (fetchedWinner.awardDate instanceof Date) { // This is the new condition
+          } else if (fetchedWinner.awardDate instanceof Date) { 
             awardDateToSet = fetchedWinner.awardDate;
           } else {
-            // Fallback or error handling if the date format is unexpected
             console.warn("Unexpected awardDate format from Firestore, defaulting to today for form:", fetchedWinner.awardDate);
             awardDateToSet = new Date(); 
           }
@@ -283,10 +282,9 @@ export default function EditWinnerPage() {
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
                             mode="single"
-                            selected={field.value}
                             onSelect={(selectedDate) => {
                               const newDateValue = selectedDate ? new Date(selectedDate.getTime()) : undefined;
-                              field.onChange(newDateValue); // Use field.onChange
+                              field.onChange(newDateValue);
                               setIsCalendarOpen(false);
                             }}
                             initialFocus

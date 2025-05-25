@@ -258,21 +258,9 @@ export default function AddWinnersPage() {
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
                             mode="single"
-                            selected={field.value}
                             onSelect={(selectedDate) => {
-                              console.log("[Calendar Debug] onSelect triggered. selectedDate:", selectedDate);
                               const newDateValue = selectedDate ? new Date(selectedDate.getTime()) : undefined;
-                              console.log("[Calendar Debug] newDateValue created:", newDateValue);
-                              console.log("[Calendar Debug] field.value BEFORE onChange:", field.value);
-                              
-                              field.onChange(newDateValue); // Use field.onChange provided by RHF
-                              
-                              // It's better to check RHF's form state for errors after the update cycle
-                              setTimeout(() => {
-                                console.log("[Calendar Debug] field.value AFTER onChange (in timeout):", form.getValues("awardDate"));
-                                console.log("[Calendar Debug] formState.errors.awardDate (in timeout):", form.formState.errors.awardDate);
-                              }, 0);
-
+                              field.onChange(newDateValue); 
                               setIsCalendarOpen(false);
                             }}
                             initialFocus
@@ -323,4 +311,3 @@ export default function AddWinnersPage() {
     </ProtectedRoute>
   );
 }
-
