@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, Ticket, CalendarDays, DollarSign, Gift, CreditCard, Users, List, ArrowLeft, AlertTriangle, Package, Tag, Hash, Info } from 'lucide-react';
+import { Eye, Ticket, CalendarDays, DollarSign, Gift, CreditCard, Users, List, ArrowLeft, AlertTriangle, Package, Tag, Hash, Info, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
@@ -79,16 +79,19 @@ export default function RaffleDetailsPage() {
   }
 
   if (!raffle) {
-    // This case should ideally be caught by error state, but as a fallback:
     return (
       <ProtectedRoute>
         <p className="text-center">No se encontró la información de la rifa.</p>
+        <Button variant="outline" onClick={() => router.push('/manage-raffles')} className="mt-4 mx-auto block">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Volver a Gestionar Rifas
+        </Button>
       </ProtectedRoute>
     );
   }
 
-  const progress = (raffle.ticketsSold / raffle.ticketQuantity) * 100;
+  const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
   const isClosed = raffle.closeDate && new Date(raffle.closeDate) < new Date();
+  const totalRecaudado = raffle.ticketsSold * raffle.price;
 
   return (
     <ProtectedRoute>
@@ -139,6 +142,10 @@ export default function RaffleDetailsPage() {
                     <Ticket className="h-5 w-5 mr-3 text-accent" />
                     <span>Tickets Disponibles: <span className="font-semibold text-foreground">{raffle.ticketQuantity - raffle.ticketsSold}</span></span>
                   </div>
+                <div className="flex items-center text-muted-foreground">
+                  <TrendingUp className="h-5 w-5 mr-3 text-accent" />
+                  <span>Total Recaudado (aprox.): <span className="font-semibold text-foreground">{totalRecaudado.toFixed(2)} Bs.</span></span>
+                </div>
               </div>
             </div>
             
@@ -179,7 +186,7 @@ export default function RaffleDetailsPage() {
                     <CardDescription>Detalles de los premios ofrecidos en esta rifa.</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    {raffle.prizes.length > 0 ? (
+                    {raffle.prizes && raffle.prizes.length > 0 ? (
                       <div className="overflow-x-auto">
                         <Table>
                           <TableHeader>
@@ -215,7 +222,7 @@ export default function RaffleDetailsPage() {
           </CardContent>
            <CardFooter className="p-6 border-t">
              <p className="text-xs text-muted-foreground">
-                Rifa creada el {format(new Date(raffle.createdAt), "PPPp", { locale: es })}.
+                Rifa creada el {raffle.createdAt ? format(new Date(raffle.createdAt), "PPPp", { locale: es }) : 'Fecha desconocida'}.
              </p>
            </CardFooter>
         </Card>
@@ -223,4 +230,3 @@ export default function RaffleDetailsPage() {
     </ProtectedRoute>
   );
 }
-

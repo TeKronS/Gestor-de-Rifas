@@ -9,30 +9,33 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Eye, Ticket, CalendarDays, DollarSign, ArrowLeft, ListFilter, Search } from 'lucide-react';
+import { Eye, Ticket, CalendarDays, DollarSign, ArrowLeft, ListFilter, Search, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function ManageRafflesPage() {
   const [raffles, setRaffles] = useState<Raffle[]>([]);
   const [filteredRaffles, setFilteredRaffles] = useState<Raffle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'closed'>('all');
 
   useEffect(() => {
     async function loadRaffles() {
       setIsLoading(true);
+      setError(null);
       try {
         const data = await getRaffles();
         setRaffles(data);
         setFilteredRaffles(data);
-      } catch (error) {
-        console.error("Error fetching raffles:", error);
-        // Handle error display if needed
+      } catch (err) {
+        console.error("Error fetching raffles:", err);
+        setError("No se pudieron cargar las rifas. Por favor, intente más tarde.");
       } finally {
         setIsLoading(false);
       }
@@ -43,17 +46,16 @@ export default function ManageRafflesPage() {
   useEffect(() => {
     let currentRaffles = [...raffles];
 
-    // Filter by status
     if (filterStatus === 'active') {
       currentRaffles = currentRaffles.filter(r => !r.closeDate || new Date(r.closeDate) >= new Date());
     } else if (filterStatus === 'closed') {
       currentRaffles = currentRaffles.filter(r => r.closeDate && new Date(r.closeDate) < new Date());
     }
     
-    // Filter by search term
     if (searchTerm) {
       currentRaffles = currentRaffles.filter(r => 
-        r.title.toLowerCase().includes(searchTerm.toLowerCase())
+        r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        r.id.toLowerCase().includes(searchTerm.toLowerCase()) 
       );
     }
 
@@ -111,12 +113,20 @@ export default function ManageRafflesPage() {
           </Button>
         </div>
 
+        {error && (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
         <Card className="p-4 md:p-6 shadow-md">
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="relative flex-grow">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input 
-                placeholder="Buscar rifas por título..."
+                placeholder="Buscar rifas por título o ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -137,7 +147,7 @@ export default function ManageRafflesPage() {
             </div>
           </div>
         
-          {filteredRaffles.length === 0 ? (
+          {filteredRaffles.length === 0 && !error ? (
             <div className="text-center py-12">
               <Ticket className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
               <h2 className="text-2xl font-semibold">No se encontraron rifas</h2>
@@ -153,7 +163,7 @@ export default function ManageRafflesPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredRaffles.map((raffle) => {
-                const progress = (raffle.ticketsSold / raffle.ticketQuantity) * 100;
+                const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
                 const isClosed = raffle.closeDate && new Date(raffle.closeDate) < new Date();
                 return (
                   <Card key={raffle.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
@@ -165,7 +175,8 @@ export default function ManageRafflesPage() {
                         </Badge>
                       </div>
                       <CardDescription>
-                        Creada el {format(new Date(raffle.createdAt), "PPP", { locale: es })}
+                        ID: {raffle.id} <br />
+                        Creada el {raffle.createdAt ? format(new Date(raffle.createdAt), "PPP", { locale: es }) : 'Fecha desconocida'}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3 flex-grow">
