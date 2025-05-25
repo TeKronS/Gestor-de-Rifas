@@ -175,7 +175,6 @@ export default function ManageRafflesPage() {
                         </Badge>
                       </div>
                       <CardDescription>
-                        ID: {raffle.id} <br />
                         Creada el {raffle.createdAt ? format(new Date(raffle.createdAt), "PPP", { locale: es }) : 'Fecha desconocida'}
                       </CardDescription>
                     </CardHeader>
@@ -191,12 +190,12 @@ export default function ManageRafflesPage() {
                         <DollarSign className="h-4 w-4 mr-2 text-accent" />
                         Precio: {raffle.price} Bs.
                       </div>
-                      {raffle.closeDate && (
-                        <div className="flex items-center text-sm text-muted-foreground">
-                          <CalendarDays className="h-4 w-4 mr-2 text-accent" />
-                          Cierra el: {format(new Date(raffle.closeDate), "PPP p", { locale: es })}
-                        </div>
-                      )}
+                      <div className="flex items-center text-sm text-muted-foreground">
+                        <CalendarDays className="h-4 w-4 mr-2 text-accent" />
+                        {raffle.closeDate 
+                          ? `Cierra el: ${format(new Date(raffle.closeDate), "PPP p", { locale: es })}`
+                          : "Duración: Hasta completar ventas"}
+                      </div>
                     </CardContent>
                     <CardFooter>
                       <Button asChild className="w-full bg-accent hover:bg-accent/90 text-accent-foreground justify-start overflow-hidden">
@@ -216,3 +215,4 @@ export default function ManageRafflesPage() {
     </ProtectedRoute>
   );
 }
+
