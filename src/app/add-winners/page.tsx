@@ -259,9 +259,10 @@ export default function AddWinnersPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={(date) => {
-                              console.log('Calendar onSelect date:', date, typeof date);
-                              form.setValue("awardDate", date, { 
+                            onSelect={(selectedDate) => {
+                              // Siempre crea una nueva instancia de Date para asegurar que react-hook-form lo detecte como un cambio
+                              const newDateValue = selectedDate ? new Date(selectedDate.getTime()) : undefined;
+                              form.setValue("awardDate", newDateValue, { 
                                 shouldValidate: true, 
                                 shouldDirty: true,
                                 shouldTouch: true 
@@ -316,3 +317,5 @@ export default function AddWinnersPage() {
     </ProtectedRoute>
   );
 }
+
+    
