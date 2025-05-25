@@ -287,6 +287,7 @@ export default function EditWinnerPage() {
                             onSelect={(date) => {
                               field.onChange(date);
                               setIsCalendarOpen(false);
+                              form.trigger("awardDate"); // Forzar revalidación
                             }}
                             initialFocus
                             locale={es}
