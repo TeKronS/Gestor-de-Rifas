@@ -91,7 +91,6 @@ export default function RaffleDetailsPage() {
 
   const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
   const isClosed = raffle.closeDate && new Date(raffle.closeDate) < new Date();
-  const totalRecaudado = raffle.ticketsSold * raffle.price;
 
   return (
     <ProtectedRoute>
@@ -142,10 +141,6 @@ export default function RaffleDetailsPage() {
                     <Ticket className="h-5 w-5 mr-3 text-accent" />
                     <span>Tickets Disponibles: <span className="font-semibold text-foreground">{raffle.ticketQuantity - raffle.ticketsSold}</span></span>
                   </div>
-                <div className="flex items-center text-muted-foreground">
-                  <TrendingUp className="h-5 w-5 mr-3 text-accent" />
-                  <span>Total Recaudado (aprox.): <span className="font-semibold text-foreground">{totalRecaudado.toFixed(2)} Bs.</span></span>
-                </div>
               </div>
             </div>
             
