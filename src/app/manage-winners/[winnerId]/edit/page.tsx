@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useEffect, type ChangeEvent } from 'react';
+import { useState, useEffect } from 'react';
 import type { Raffle, Prize, Winner } from '@/types';
 import { winnerFormSchema, type WinnerFormData } from '@/types';
 import { getRaffles, getWinnerById, updateWinner } from '@/lib/raffles';
@@ -34,7 +34,6 @@ export default function EditWinnerPage() {
   const [selectedRafflePrizes, setSelectedRafflePrizes] = useState<Prize[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
@@ -60,7 +59,6 @@ export default function EditWinnerPage() {
 
         if (fetchedWinner) {
           setWinnerToEdit(fetchedWinner);
-          // Ensure awardDate is a Date object
           const awardDate = typeof fetchedWinner.awardDate === 'string' 
                             ? parseISO(fetchedWinner.awardDate) 
                             : fetchedWinner.awardDate;
@@ -69,9 +67,7 @@ export default function EditWinnerPage() {
             ...fetchedWinner,
             awardDate: awardDate,
           });
-          setImagePreview(fetchedWinner.winnerImage);
 
-          // Populate prizes for the initial raffle
           const initialRaffle = fetchedRaffles.find(r => r.id === fetchedWinner.raffleId);
           if (initialRaffle) {
             setSelectedRafflePrizes(initialRaffle.prizes);
@@ -99,7 +95,6 @@ export default function EditWinnerPage() {
     if (selectedRaffleId && raffles.length > 0) {
       const raffle = raffles.find(r => r.id === selectedRaffleId);
       setSelectedRafflePrizes(raffle ? raffle.prizes : []);
-      // Only reset prizeId if it's not the initial load or if raffleId changed
       if (winnerToEdit && selectedRaffleId !== winnerToEdit.raffleId) {
          form.setValue('prizeId', ''); 
       }
@@ -107,40 +102,6 @@ export default function EditWinnerPage() {
       setSelectedRafflePrizes([]);
     }
   }, [selectedRaffleId, raffles, form, winnerToEdit]);
-
-  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
-        toast({ title: "Error", description: "La imagen es demasiado grande. Máximo 5MB.", variant: "destructive" });
-        form.setValue('winnerImage', winnerToEdit?.winnerImage || ''); // Reset to original if too large
-        setImagePreview(winnerToEdit?.winnerImage || null);
-        event.target.value = ""; 
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUri = reader.result as string;
-        form.setValue('winnerImage', dataUri);
-        setImagePreview(dataUri);
-      };
-      reader.onerror = () => {
-        toast({ title: "Error", description: "No se pudo leer la imagen.", variant: "destructive" });
-        form.setValue('winnerImage', winnerToEdit?.winnerImage || '');
-        setImagePreview(winnerToEdit?.winnerImage || null);
-      }
-      reader.readAsDataURL(file);
-    } else {
-      // If no file is selected, keep the existing image or clear if it was new
-      const currentImage = form.getValues('winnerImage');
-      if (!currentImage && winnerToEdit?.winnerImage) { // If field was cleared, revert to original
-        form.setValue('winnerImage', winnerToEdit.winnerImage);
-        setImagePreview(winnerToEdit.winnerImage);
-      } else if (!currentImage) { // If field was cleared and no original, clear preview
-         setImagePreview(null);
-      }
-    }
-  };
 
   const onSubmit = async (data: WinnerFormData) => {
     setIsSubmitting(true);
@@ -315,22 +276,21 @@ export default function EditWinnerPage() {
                   name="winnerImage"
                   render={({ field }) => ( 
                     <FormItem>
-                      <FormLabel>Imagen del Ganador *</FormLabel>
+                      <FormLabel>URL de la Imagen del Ganador *</FormLabel>
                       <div className="relative">
                           <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
                           <FormControl>
                               <Input 
-                                type="file" 
-                                accept="image/png, image/jpeg, image/webp" 
-                                onChange={handleImageChange}
-                                // Do not directly bind field.value here for file inputs
-                                className="pl-10 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-input file:bg-transparent file:text-sm file:font-medium file:text-foreground hover:file:bg-accent hover:file:text-accent-foreground cursor-pointer"
+                                type="text" 
+                                placeholder="https://ejemplo.com/imagen-ganador.png" 
+                                {...field}
+                                className="pl-10"
                               />
                           </FormControl>
                       </div>
-                      {imagePreview && (
+                       {field.value && winnerFormSchema.shape.winnerImage.safeParse(field.value).success && (
                         <div className="mt-4 relative w-40 h-40 sm:w-48 sm:h-48 border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
-                          <img src={imagePreview} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
+                          <img src={field.value} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
                         </div>
                       )}
                       <FormMessage />

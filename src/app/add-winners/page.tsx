@@ -16,9 +16,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useEffect, type ChangeEvent } from 'react';
+import { useState, useEffect } from 'react';
 import type { Raffle, Prize } from '@/types';
-import { winnerFormSchema, type WinnerFormData } from '@/types'; // Import from types
+import { winnerFormSchema, type WinnerFormData } from '@/types'; 
 import { getRaffles, createWinner } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
 
@@ -28,7 +28,6 @@ export default function AddWinnersPage() {
   const [selectedRafflePrizes, setSelectedRafflePrizes] = useState<Prize[]>([]);
   const [isLoadingRaffles, setIsLoadingRaffles] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
@@ -69,38 +68,10 @@ export default function AddWinnersPage() {
     }
   }, [selectedRaffleId, raffles, form]);
 
-  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
-        toast({ title: "Error", description: "La imagen es demasiado grande. Máximo 5MB.", variant: "destructive" });
-        form.setValue('winnerImage', '');
-        setImagePreview(null);
-        event.target.value = ""; 
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUri = reader.result as string;
-        form.setValue('winnerImage', dataUri);
-        setImagePreview(dataUri);
-      };
-      reader.onerror = () => {
-        toast({ title: "Error", description: "No se pudo leer la imagen.", variant: "destructive" });
-        form.setValue('winnerImage', '');
-        setImagePreview(null);
-      }
-      reader.readAsDataURL(file);
-    } else {
-      form.setValue('winnerImage', '');
-      setImagePreview(null);
-    }
-  };
-
   const onSubmit = async (data: WinnerFormData) => {
     setIsSubmitting(true);
     try {
-      await createWinner(data, raffles); // Pass raffles to find title/prize name
+      await createWinner(data, raffles); 
       toast({
         title: "Ganador Registrado",
         description: `El ganador con el ticket ${data.winningTicketNumber} ha sido registrado exitosamente.`,
@@ -113,11 +84,6 @@ export default function AddWinnersPage() {
         awardDate: new Date(),
         winnerImage: '',
       });
-      setImagePreview(null);
-      const imageInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
-      if (imageInput) {
-        imageInput.value = "";
-      }
     } catch (error) {
       console.error("Error creating winner:", error);
       toast({ title: "Error al Registrar Ganador", description: (error as Error).message || "No se pudo registrar el ganador.", variant: "destructive" });
@@ -142,7 +108,7 @@ export default function AddWinnersPage() {
               Agregar Ganador
             </CardTitle>
             <CardDescription>
-              Seleccione la rifa, el premio, el ticket ganador, la fecha y la imagen del ganador.
+              Seleccione la rifa, el premio, el ticket ganador, la fecha y la URL de la imagen del ganador.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -265,21 +231,21 @@ export default function AddWinnersPage() {
                   name="winnerImage"
                   render={({ field }) => ( 
                     <FormItem>
-                      <FormLabel>Imagen del Ganador *</FormLabel>
+                      <FormLabel>URL de la Imagen del Ganador *</FormLabel>
                       <div className="relative">
                           <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
                           <FormControl>
                               <Input 
-                                type="file" 
-                                accept="image/png, image/jpeg, image/webp" 
-                                onChange={handleImageChange} 
-                                className="pl-10 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border file:border-input file:bg-transparent file:text-sm file:font-medium file:text-foreground hover:file:bg-accent hover:file:text-accent-foreground cursor-pointer"
+                                type="text" 
+                                placeholder="https://ejemplo.com/imagen-ganador.png" 
+                                {...field} 
+                                className="pl-10"
                               />
                           </FormControl>
                       </div>
-                      {imagePreview && (
+                       {field.value && winnerFormSchema.shape.winnerImage.safeParse(field.value).success && (
                         <div className="mt-4 relative w-40 h-40 sm:w-48 sm:h-48 border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
-                          <img src={imagePreview} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
+                          <img src={field.value} alt="Vista previa del ganador" data-ai-hint="person award" className="object-contain w-full h-full rounded-md" />
                         </div>
                       )}
                       <FormMessage />

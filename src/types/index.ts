@@ -25,7 +25,7 @@ export type PaymentSummary = {
 export interface Raffle {
   id: string;
   title: string;
-  imageUrl: string; // Made mandatory
+  imageUrl: string; 
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
@@ -60,7 +60,7 @@ export interface PrizeFormData {
 }
 export interface RaffleFormData {
   title: string;
-  imageUrl: string; // Made mandatory
+  imageUrl: string; 
   ticketQuantity: Raffle['ticketQuantity'];
   price: number;
   minTicketsPerPurchase: number;
@@ -74,7 +74,7 @@ export const winnerFormSchema = z.object({
   prizeId: z.string().min(1, "Debe seleccionar un premio."),
   winningTicketNumber: z.string().min(1, "El número del ticket ganador es obligatorio.").max(10, "El número de ticket no debe exceder los 10 caracteres."),
   awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
-  winnerImage: z.string().min(1, "La imagen del ganador es obligatoria."), // Store as data URI
+  winnerImage: z.string().min(1, "La URL de la imagen del ganador es obligatoria.").url({ message: "Por favor ingrese una URL válida para la imagen." }),
 });
 
 export type WinnerFormData = z.infer<typeof winnerFormSchema>;
