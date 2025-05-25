@@ -285,13 +285,8 @@ export default function EditWinnerPage() {
                             mode="single"
                             selected={field.value}
                             onSelect={(selectedDate) => {
-                              // Siempre crea una nueva instancia de Date para asegurar que react-hook-form lo detecte como un cambio
                               const newDateValue = selectedDate ? new Date(selectedDate.getTime()) : undefined;
-                              form.setValue("awardDate", newDateValue, { 
-                                shouldValidate: true,
-                                shouldDirty: true,
-                                shouldTouch: true 
-                              });
+                              field.onChange(newDateValue); // Use field.onChange
                               setIsCalendarOpen(false);
                             }}
                             initialFocus
@@ -344,5 +339,3 @@ export default function EditWinnerPage() {
     </ProtectedRoute>
   );
 }
-
-    
