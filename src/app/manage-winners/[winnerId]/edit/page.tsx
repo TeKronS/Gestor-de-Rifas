@@ -37,6 +37,7 @@ export default function EditWinnerPage() {
   const [selectedRafflePrizes, setSelectedRafflePrizes] = useState<Prize[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
@@ -73,7 +74,7 @@ export default function EditWinnerPage() {
             awardDateToSet = fetchedWinner.awardDate.toDate();
           } else if (typeof fetchedWinner.awardDate === 'string') {
             awardDateToSet = parseISO(fetchedWinner.awardDate);
-          } else if (fetchedWinner.awardDate instanceof Date) {
+          } else if (fetchedWinner.awardDate instanceof Date) { // This is the new condition
             awardDateToSet = fetchedWinner.awardDate;
           } else {
             // Fallback or error handling if the date format is unexpected
@@ -267,7 +268,7 @@ export default function EditWinnerPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Fecha de Premiación / Entrega *</FormLabel>
-                      <Popover>
+                      <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -283,7 +284,10 @@ export default function EditWinnerPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={field.onChange}
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsCalendarOpen(false);
+                            }}
                             initialFocus
                             locale={es}
                           />
@@ -334,6 +338,3 @@ export default function EditWinnerPage() {
     </ProtectedRoute>
   );
 }
-
-
-    

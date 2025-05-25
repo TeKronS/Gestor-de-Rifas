@@ -18,7 +18,7 @@ import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import type { Raffle, Prize } from '@/types';
-import { winnerFormSchema, type WinnerFormData } from '@/types'; 
+import { winnerFormSchema, type WinnerFormData } from '@/types';
 import { getRaffles } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
 import { db } from '@/lib/firebase';
@@ -30,6 +30,7 @@ export default function AddWinnersPage() {
   const [selectedRafflePrizes, setSelectedRafflePrizes] = useState<Prize[]>([]);
   const [isLoadingRaffles, setIsLoadingRaffles] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
@@ -64,7 +65,7 @@ export default function AddWinnersPage() {
     if (selectedRaffleId) {
       const raffle = raffles.find(r => r.id === selectedRaffleId);
       setSelectedRafflePrizes(raffle ? raffle.prizes : []);
-      form.setValue('prizeId', ''); 
+      form.setValue('prizeId', '');
     } else {
       setSelectedRafflePrizes([]);
     }
@@ -242,7 +243,7 @@ export default function AddWinnersPage() {
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Fecha de Premiación / Entrega *</FormLabel>
-                      <Popover>
+                      <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -258,7 +259,10 @@ export default function AddWinnersPage() {
                           <Calendar
                             mode="single"
                             selected={field.value}
-                            onSelect={field.onChange}
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsCalendarOpen(false);
+                            }}
                             initialFocus
                             locale={es}
                           />
