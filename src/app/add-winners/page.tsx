@@ -260,9 +260,13 @@ export default function AddWinnersPage() {
                             mode="single"
                             selected={field.value}
                             onSelect={(date) => {
-                              field.onChange(date);
+                              console.log('Calendar onSelect date:', date, typeof date);
+                              form.setValue("awardDate", date, { 
+                                shouldValidate: true, 
+                                shouldDirty: true,
+                                shouldTouch: true 
+                              });
                               setIsCalendarOpen(false);
-                              form.trigger("awardDate"); // Forzar revalidación
                             }}
                             initialFocus
                             locale={es}
