@@ -44,7 +44,7 @@ export default function EditWinnerPage() {
       raffleId: '',
       prizeId: '',
       winningTicketNumber: '',
-      awardDate: new Date(),
+      awardDate: new Date(), // Default to today, will be overridden by fetched data
       winnerImage: '',
     },
   });
@@ -68,17 +68,25 @@ export default function EditWinnerPage() {
         if (fetchedWinner) {
           setWinnerToEdit(fetchedWinner);
           // Ensure awardDate is a JavaScript Date object for the form
-          const awardDate = fetchedWinner.awardDate instanceof Timestamp 
-                            ? fetchedWinner.awardDate.toDate()
-                            : (typeof fetchedWinner.awardDate === 'string' 
-                                ? parseISO(fetchedWinner.awardDate) 
-                                : new Date(fetchedWinner.awardDate)); // Fallback for JS Date or string
+          let awardDateToSet: Date;
+          if (fetchedWinner.awardDate instanceof Timestamp) {
+            awardDateToSet = fetchedWinner.awardDate.toDate();
+          } else if (typeof fetchedWinner.awardDate === 'string') {
+            awardDateToSet = parseISO(fetchedWinner.awardDate);
+          } else if (fetchedWinner.awardDate instanceof Date) {
+            awardDateToSet = fetchedWinner.awardDate;
+          } else {
+            // Fallback or error handling if the date format is unexpected
+            console.warn("Unexpected awardDate format from Firestore, defaulting to today for form:", fetchedWinner.awardDate);
+            awardDateToSet = new Date(); 
+          }
+
 
           form.reset({
             raffleId: fetchedWinner.raffleId,
             prizeId: fetchedWinner.prizeId,
             winningTicketNumber: fetchedWinner.winningTicketNumber,
-            awardDate: awardDate,
+            awardDate: awardDateToSet,
             winnerImage: fetchedWinner.winnerImage,
           });
 
@@ -266,7 +274,7 @@ export default function EditWinnerPage() {
                               variant={"outline"}
                               className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
                             >
-                              {field.value ? format(new Date(field.value), "PPP", { locale: es }) : <span>Seleccione una fecha</span>}
+                              {field.value ? format(field.value, "PPP", { locale: es }) : <span>Seleccione una fecha</span>}
                               <CalendarIconLucide className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                           </FormControl>
@@ -274,7 +282,7 @@ export default function EditWinnerPage() {
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
                             mode="single"
-                            selected={field.value ? new Date(field.value) : undefined}
+                            selected={field.value}
                             onSelect={field.onChange}
                             initialFocus
                             locale={es}
@@ -326,3 +334,6 @@ export default function EditWinnerPage() {
     </ProtectedRoute>
   );
 }
+
+
+    
