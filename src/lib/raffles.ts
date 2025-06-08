@@ -14,13 +14,12 @@ import {
   updateDoc,
   serverTimestamp,
   writeBatch,
-  addDoc, // Para agregar a la subcolección
-  deleteDoc // Para eliminar de la subcolección
+  addDoc, 
+  deleteDoc 
 } from 'firebase/firestore';
-import type { RawPendingPublicPayment } from '@/components/raffles/ManagePayments'; // Importar la interfaz
+import type { RawPendingPublicPayment } from '@/components/raffles/ManagePayments'; 
 
 // Mock data for tickets (pagos internos/ya procesados)
-// Esta data se usará menos a medida que la lógica de PagosPublicosPendientes se complete.
 let mockTickets: Ticket[] = [
     { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket1', buyerPhoneNumber: '0412-1112233', buyerEmail: 'ana.perez@example.com' },
     { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket3', buyerPhoneNumber: '0424-7778899', buyerEmail: 'carlos.rodriguez@example.com' },
@@ -33,7 +32,7 @@ export async function getRaffles(): Promise<Raffle[]> {
     const rafflesCollection = collection(db, "Rifas");
     const q = query(rafflesCollection, orderBy("createdAt", "desc"));
     const raffleSnapshot = await getDocs(q);
-    const rafflesList = raffleSnapshot.docs.map(docSnap => { // Renombrado doc a docSnap para evitar conflicto
+    const rafflesList = raffleSnapshot.docs.map(docSnap => { 
       const data = docSnap.data();
       return {
         id: docSnap.id,
@@ -41,7 +40,7 @@ export async function getRaffles(): Promise<Raffle[]> {
         createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
         closeDate: (data.closeDate as Timestamp)?.toDate ? (data.closeDate as Timestamp).toDate() : null,
         prizes: data.prizes || [], 
-        paymentSummary: data.paymentSummary || { pending: {}, confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} },
+        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
       } as Raffle;
@@ -66,7 +65,7 @@ export async function getRaffleById(id: string): Promise<Raffle | null> {
         createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
         closeDate: (data.closeDate as Timestamp)?.toDate ? (data.closeDate as Timestamp).toDate() : null,
         prizes: data.prizes || [],
-        paymentSummary: data.paymentSummary || { pending: {}, confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} },
+        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
       } as Raffle;
@@ -82,8 +81,6 @@ export async function getRaffleById(id: string): Promise<Raffle | null> {
 
 
 export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> {
-    // Esta función podría eventualmente leer de una subcolección de tickets confirmados si se decide moverlos allí.
-    // Por ahora, sigue usando mockTickets o paymentSummary.confirmed.
     const raffle = await getRaffleById(raffleId);
     if (!raffle || !raffle.paymentSummary.confirmed) {
       return [];
@@ -92,9 +89,8 @@ export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> 
     const confirmedTickets: Ticket[] = [];
     for (const paymentId in raffle.paymentSummary.confirmed) {
       const paymentDetails = raffle.paymentSummary.confirmed[paymentId];
-      // Asumimos que paymentDetails contiene la info para construir un objeto Ticket
       confirmedTickets.push({
-        id: paymentDetails.ticketId || paymentId, // El ticketId si se guardó o el paymentId como fallback
+        id: paymentDetails.ticketId || paymentId, 
         raffleId: raffleId,
         ticketNumber: paymentDetails.ticketNumber,
         buyerName: paymentDetails.buyerName,
@@ -114,8 +110,6 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
     return confirmedTickets.find(t => t.ticketNumber === ticketNumber);
 }
 
-// Esta función ahora es un wrapper para los datos de mockTickets para estados no "pending".
-// La lógica de "pending" se moverá a getPendingPublicPayments.
 export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<Payment[]> {
   const raffleData = await getRaffleById(raffleId); 
   
@@ -139,8 +133,6 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
       });
     }
   } else {
-    // Para otros estados (late, invalid_date, etc.), seguimos usando mockTickets por ahora.
-    // Esto se debería migrar a Firestore eventualmente.
     payments = mockTickets
       .filter(t => t.raffleId === raffleId && (status ? t.paymentStatus === status : true))
       .map(t => ({
@@ -160,11 +152,10 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
   return payments;
 }
 
-// NUEVA FUNCIÓN para leer de la subcolección PagosPublicosPendientes
 export async function getPendingPublicPayments(raffleId: string): Promise<RawPendingPublicPayment[]> {
   try {
-    const pendingPaymentsColRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
-    const q = query(pendingPaymentsColRef, orderBy("clientSubmittedAt", "asc")); // O la ordenación que prefieras
+    const pendingPaymentsSubcollectionRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
+    const q = query(pendingPaymentsSubcollectionRef, orderBy("clientSubmittedAt", "asc"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(docSnap => ({
       id: docSnap.id,
@@ -176,7 +167,6 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
   }
 }
 
-// NUEVA FUNCIÓN para procesar un pago de la subcolección PagosPublicosPendientes
 export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPayment): Promise<void> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
@@ -190,7 +180,6 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
     }
     const raffleData = raffleSnap.data() as Raffle;
 
-    // 1. Asignar números de ticket
     const numTicketsToAssign = paymentData.ticketQuantity;
     if (raffleData.availableTicketNumbers.length < numTicketsToAssign) {
       throw new Error("Not enough available tickets in the raffle.");
@@ -198,9 +187,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
     const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
     const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
     
-    // 2. Preparar los datos para paymentSummary.confirmed
-    // Asumimos que el primer ticket asignado es el "principal" para la referencia en paymentSummary
-    const confirmedPaymentId = `confirmed_${pendingPaymentDocId}`; // Crear un ID para el paymentSummary
+    const confirmedPaymentId = `confirmed_${pendingPaymentDocId}`; 
     const confirmedPaymentEntry = {
       buyerName: paymentData.buyerName,
       buyerId: paymentData.buyerId,
@@ -208,28 +195,23 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       buyerEmail: paymentData.buyerEmail,
       amount: paymentData.amount,
       referenceNumber: paymentData.reference,
-      paymentDate: Timestamp.fromDate(new Date(paymentData.paymentDate)), // Convertir la fecha del usuario
-      processedAt: serverTimestamp(), // Cuándo se procesó internamente
+      paymentDate: Timestamp.fromDate(new Date(paymentData.paymentDate)), 
+      processedAt: serverTimestamp(), 
       ticketQuantity: numTicketsToAssign,
-      ticketNumbers: assignedTicketNumbers, // Guardar todos los tickets asignados
-      originalPendingId: pendingPaymentDocId, // Referencia al doc original
+      ticketNumbers: assignedTicketNumbers, 
+      originalPendingId: pendingPaymentDocId, 
       paymentMethod: paymentData.paymentMethod,
     };
 
-    // 3. Actualizar el documento de la rifa
     batch.update(raffleDocRef, {
       ticketsSold: raffleData.ticketsSold + numTicketsToAssign,
       availableTicketNumbers: remainingAvailableTickets,
       purchasedTicketNumbers: [...raffleData.purchasedTicketNumbers, ...assignedTicketNumbers],
       [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry,
-      // Opcionalmente, limpiar de paymentSummary.pending si existiera por error previo
-      // [`paymentSummary.pending.${pendingPaymentDocId}`]: deleteField() // Si usabas un mapa antes
     });
 
-    // 4. Crear documentos en la subcolección Tickets (opcional, si la usas para búsqueda pública de tickets confirmados)
-    // Esto es redundante si ViewPurchasedTickets lee de paymentSummary.confirmed, pero puede ser útil
     for (const ticketNum of assignedTicketNumbers) {
-        const ticketDocRef = doc(collection(db, "Rifas", raffleId, "Tickets")); // Nuevo ID para cada ticket
+        const ticketDocRef = doc(collection(db, "Rifas", raffleId, "Tickets")); 
         batch.set(ticketDocRef, {
             raffleId: raffleId,
             ticketNumber: ticketNum,
@@ -237,17 +219,14 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
             buyerId: paymentData.buyerId,
             purchaseDate: Timestamp.fromDate(new Date(paymentData.paymentDate)),
             paymentStatus: 'confirmed',
-            paymentId: confirmedPaymentId, // Referencia al ID en paymentSummary.confirmed
+            paymentId: confirmedPaymentId, 
             buyerPhoneNumber: paymentData.buyerPhoneNumber,
             buyerEmail: paymentData.buyerEmail,
             assignedAt: serverTimestamp(),
         });
     }
 
-
-    // 5. Eliminar el documento de PagosPublicosPendientes
     batch.delete(pendingPaymentDocRef);
-
     await batch.commit();
 
   } catch (error) {
@@ -256,7 +235,6 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
   }
 }
 
-// NUEVA FUNCIÓN para rechazar un pago de la subcolección PagosPublicosPendientes
 export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: string): Promise<void> {
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
   try {
@@ -271,14 +249,7 @@ export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId
   }
 }
 
-
-export async function updateRaffleTicketSold(raffleId: string, ticketsSoldIncrement: number): Promise<Raffle | undefined> {
-  console.warn(`updateRaffleTicketSold DEPRECATED. Use processPendingPayment logic for raffleId: ${raffleId}.`);
-  return Promise.resolve(undefined);
-}
-
 export async function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean> {
-    // Esta función es para el mock data. Debería ser reemplazada o adaptada si paymentSummary se usa más.
     return new Promise((resolve) => {
         setTimeout(() => {
             const ticketIndex = mockTickets.findIndex(t => (t.paymentId || `payment-${t.id}`) === paymentId);
@@ -286,8 +257,6 @@ export async function updateMockTicketPaymentStatus(paymentId: string, newStatus
                 mockTickets[ticketIndex].paymentStatus = newStatus;
                 resolve(true);
             } else {
-                // Aquí podrías intentar buscar en el paymentSummary de alguna rifa si el paymentId coincide
-                // Pero se vuelve complejo con mock data.
                 console.warn(`Mock payment ${paymentId} not found in mockTickets array for status update.`);
                 resolve(false);
             }
@@ -365,3 +334,4 @@ export async function updateWinner(winnerId: string, formData: WinnerFormData, a
         throw error;
     }
 }
+

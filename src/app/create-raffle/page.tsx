@@ -65,8 +65,7 @@ export default function CreateRafflePage() {
         }
         const shuffledTicketNumbers = shuffleArray(ticketNumbers);
 
-        const initialPaymentSummary: PaymentSummary = {
-          pending: {},
+        const initialPaymentSummary: Omit<PaymentSummary, 'pending'> = { // Omitting 'pending'
           late: {},
           confirmed: {},
           invalid_date: {},
@@ -93,6 +92,9 @@ export default function CreateRafflePage() {
         const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
         transaction.set(newRaffleDocRef, raffleToCreate);
         
+        // No es necesario crear la subcolección PagosPublicosPendientes aquí.
+        // Se creará automáticamente cuando se añada el primer documento a ella.
+
         return formattedRaffleId;
       });
       
