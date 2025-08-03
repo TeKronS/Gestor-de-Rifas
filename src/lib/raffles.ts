@@ -1,5 +1,5 @@
 
-import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData } from '@/types';
+import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
 import { db } from '@/lib/firebase';
 import { 
@@ -15,7 +15,8 @@ import {
   serverTimestamp,
   writeBatch,
   addDoc, 
-  deleteDoc 
+  deleteDoc,
+  deleteField,
 } from 'firebase/firestore';
 import type { RawPendingPublicPayment } from '@/components/raffles/ManagePayments'; 
 
@@ -43,6 +44,7 @@ export async function getRaffles(): Promise<Raffle[]> {
         paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
+        PublicPendingPayments: data.PublicPendingPayments || {},
       } as Raffle;
     });
     return rafflesList;
@@ -68,6 +70,7 @@ export async function getRaffleById(id: string): Promise<Raffle | null> {
         paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
+        PublicPendingPayments: data.PublicPendingPayments || {},
       } as Raffle;
     } else {
       console.log("No such raffle document!");
@@ -152,24 +155,38 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
   return payments;
 }
 
-export async function getPendingPublicPayments(raffleId: string): Promise<RawPendingPublicPayment[]> {
+export async function getPendingPublicPayments(raffleId: string): Promise<RawPendingPublicPaymentEntry[]> {
   try {
-    const pendingPaymentsSubcollectionRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
-    const q = query(pendingPaymentsSubcollectionRef, orderBy("clientSubmittedAt", "asc"));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(docSnap => ({
-      id: docSnap.id,
-      ...docSnap.data()
-    } as RawPendingPublicPayment));
+    const raffleDocRef = doc(db, "Rifas", raffleId);
+    const raffleSnap = await getDoc(raffleDocRef);
+    if (!raffleSnap.exists()) {
+      return [];
+    }
+    const publicPendingPaymentsMap = raffleSnap.data().PublicPendingPayments || {};
+    
+    // Convertir el mapa a un array de objetos y añadir el id (la clave del mapa)
+    const entries: RawPendingPublicPaymentEntry[] = Object.entries(publicPendingPaymentsMap).map(([id, data]) => ({
+      id,
+      ...data as Omit<RawPendingPublicPaymentEntry, 'id'>
+    }));
+
+    // Ordenar por fecha de envío
+    entries.sort((a, b) => {
+        const timeA = (a.clientSubmittedAt as Timestamp)?.toDate ? (a.clientSubmittedAt as Timestamp).toDate().getTime() : 0;
+        const timeB = (b.clientSubmittedAt as Timestamp)?.toDate ? (b.clientSubmittedAt as Timestamp).toDate().getTime() : 0;
+        return timeA - timeB; // Ascendente (más antiguo primero)
+    });
+
+    return entries;
+
   } catch (error) {
     console.error(`Error fetching pending public payments for raffle ${raffleId}:`, error);
     throw error;
   }
 }
 
-export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPayment): Promise<void> {
+export async function processPendingPayment(raffleId: string, pendingPaymentEntryId: string, paymentData: RawPendingPublicPaymentEntry): Promise<void> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
-  const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
 
   const batch = writeBatch(db);
 
@@ -187,7 +204,8 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
     const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
     const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
     
-    const confirmedPaymentId = `confirmed_${pendingPaymentDocId}`; 
+    // Usamos el ID de la entrada pendiente como clave en 'confirmed' para trazabilidad
+    const confirmedPaymentId = pendingPaymentEntryId; 
     const confirmedPaymentEntry = {
       buyerName: paymentData.buyerName,
       buyerId: paymentData.buyerId,
@@ -199,7 +217,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       processedAt: serverTimestamp(), 
       ticketQuantity: numTicketsToAssign,
       ticketNumbers: assignedTicketNumbers, 
-      originalPendingId: pendingPaymentDocId, 
+      originalPendingId: pendingPaymentEntryId, 
       paymentMethod: paymentData.paymentMethod,
     };
 
@@ -208,6 +226,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       availableTicketNumbers: remainingAvailableTickets,
       purchasedTicketNumbers: [...raffleData.purchasedTicketNumbers, ...assignedTicketNumbers],
       [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry,
+      [`PublicPendingPayments.${pendingPaymentEntryId}`]: deleteField() // Elimina la entrada del mapa de pendientes
     });
 
     for (const ticketNum of assignedTicketNumbers) {
@@ -226,7 +245,6 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
         });
     }
 
-    batch.delete(pendingPaymentDocRef);
     await batch.commit();
 
   } catch (error) {
@@ -235,13 +253,13 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
   }
 }
 
-export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: string): Promise<void> {
-  const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
+export async function rejectPendingPayment(raffleId: string, pendingPaymentEntryId: string, reason: string): Promise<void> {
+  const raffleDocRef = doc(db, "Rifas", raffleId);
   try {
-    await updateDoc(pendingPaymentDocRef, {
-      statusInterno: "rechazado_desde_subcoleccion",
-      motivoRechazo: reason,
-      rechazadoAt: serverTimestamp()
+    await updateDoc(raffleDocRef, {
+      [`PublicPendingPayments.${pendingPaymentEntryId}.statusInterno`]: "rechazado",
+      [`PublicPendingPayments.${pendingPaymentEntryId}.motivoRechazo`]: reason,
+      [`PublicPendingPayments.${pendingPaymentEntryId}.rechazadoAt`]: serverTimestamp()
     });
   } catch (error) {
     console.error("Error rejecting pending payment:", error);
@@ -249,20 +267,38 @@ export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId
   }
 }
 
-export async function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean> {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            const ticketIndex = mockTickets.findIndex(t => (t.paymentId || `payment-${t.id}`) === paymentId);
-            if (ticketIndex !== -1) {
-                mockTickets[ticketIndex].paymentStatus = newStatus;
-                resolve(true);
-            } else {
-                console.warn(`Mock payment ${paymentId} not found in mockTickets array for status update.`);
-                resolve(false);
-            }
-        }, 100);
-    });
+export async function updateInternalPaymentStatus(
+    raffleId: string, 
+    paymentId: string, 
+    currentStatus: PaymentStatus, 
+    newStatus: PaymentStatus
+): Promise<void> {
+    const raffleDocRef = doc(db, "Rifas", raffleId);
+    try {
+        const raffleSnap = await getDoc(raffleDocRef);
+        if (!raffleSnap.exists()) {
+            throw new Error(`Raffle ${raffleId} not found.`);
+        }
+        const paymentSummary = raffleSnap.data().paymentSummary || {};
+        const paymentData = paymentSummary[currentStatus]?.[paymentId];
+
+        if (!paymentData) {
+            throw new Error(`Payment ${paymentId} with status ${currentStatus} not found in raffle ${raffleId}.`);
+        }
+        
+        const updates: { [key: string]: any } = {
+            [`paymentSummary.${currentStatus}.${paymentId}`]: deleteField(),
+            [`paymentSummary.${newStatus}.${paymentId}`]: { ...paymentData, movedAt: serverTimestamp() }
+        };
+
+        await updateDoc(raffleDocRef, updates);
+
+    } catch (error) {
+        console.error("Error updating internal payment status:", error);
+        throw error;
+    }
 }
+
 
 // Winner Management Functions
 export async function getWinners(): Promise<Winner[]> {
@@ -334,4 +370,3 @@ export async function updateWinner(winnerId: string, formData: WinnerFormData, a
         throw error;
     }
 }
-

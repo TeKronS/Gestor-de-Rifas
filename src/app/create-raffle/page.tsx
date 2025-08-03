@@ -87,13 +87,13 @@ export default function CreateRafflePage() {
           availableTicketNumbers: shuffledTicketNumbers,
           purchasedTicketNumbers: [],
           paymentSummary: initialPaymentSummary,
-          PagosPublicosPendientes: {}, // Inicializar como un objeto vacío
+          PublicPendingPayments: {}, // Inicializar como un objeto vacío
         };
 
         const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
         transaction.set(newRaffleDocRef, raffleToCreate);
         
-        // No es necesario crear la subcolección PagosPublicosPendientes aquí.
+        // No es necesario crear la subcolección PublicPendingPayments aquí.
         // Se creará automáticamente cuando se añada el primer documento a ella.
 
         return formattedRaffleId;

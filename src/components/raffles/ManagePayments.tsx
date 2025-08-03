@@ -2,8 +2,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
-import type { Payment, PaymentStatus } from '@/services/payment'; // Payment puede necesitar un ajuste para los pendientes
-import { getPaymentsForRaffle, getPendingPublicPayments, processPendingPayment, rejectPendingPayment } from '@/lib/raffles'; // Nuevas funciones
+import type { PaymentStatus } from '@/services/payment'; 
+import type { RawPendingPublicPaymentEntry } from '@/types';
+import { getPaymentsForRaffle, getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus } from '@/lib/raffles'; // Nuevas funciones
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,6 +17,7 @@ import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, 
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
+import { Input } from '@/components/ui/input';
 
 interface ManagePaymentsProps {
   raffleId: string;
@@ -23,7 +25,7 @@ interface ManagePaymentsProps {
 
 // Interfaz para los datos crudos de un pago público pendiente
 export interface RawPendingPublicPayment {
-  id: string; // Document ID from PagosPublicosPendientes
+  id: string; // Document ID from PublicPendingPayments
   buyerName: string;
   buyerId: string;
   buyerPhoneNumber?: string;
@@ -53,7 +55,7 @@ const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: str
 const paymentStatusOptions: { value: PaymentStatus | "public_pending"; label: string }[] = [
   { value: 'public_pending', label: paymentStatusConfig.public_pending.label }, // Nuevo filtro principal
   { value: 'confirmed', label: paymentStatusConfig.confirmed.label },
-  // Podrías tener un filtro "Rechazados (Subcolección)" para los rechazados desde PagosPublicosPendientes si les pones un estado.
+  // Podrías tener un filtro "Rechazados (Subcolección)" para los rechazados desde PublicPendingPayments si les pones un estado.
   { value: 'rejected', label: 'Rechazados (General)' }, // Mantenlo si aún usas el estado 'rejected' en tickets
   { value: 'late', label: paymentStatusConfig.late.label },
   { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
@@ -73,18 +75,18 @@ const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
 
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [payments, setPayments] = useState<Payment[]>([]); // Para pagos ya procesados (confirmados, etc.)
-  const [publicPendingPayments, setPublicPendingPayments] = useState<RawPendingPublicPayment[]>([]); // Para pagos de la nueva subcolección
+  const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // Para pagos de la nueva subcolección
   const [selectedFilter, setSelectedFilter] = useState<PaymentStatus | "public_pending">('public_pending');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
   const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
-  const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // Puede ser un ID de `Payment` o de `RawPendingPublicPayment`
+  const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // Puede ser un ID de `Payment` o de `RawPendingPublicPaymentEntry`
   const [isModifyingPublicPending, setIsModifyingPublicPending] = useState(false);
   const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | string | null>(null); // string para razones personalizadas de rechazo de subcolección
 
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-  const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | RawPendingPublicPayment | null>(null);
+  const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | RawPendingPublicPaymentEntry | null>(null);
 
   const [isUnconfirmDialogOpen, setIsUnconfirmDialogOpen] = useState(false);
   const [paymentToUnconfirm, setPaymentToUnconfirm] = useState<Payment | null>(null);
@@ -96,11 +98,11 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const fetchPaymentsData = useCallback(async (filter: PaymentStatus | "public_pending") => {
     setIsLoading(true);
     setPayments([]);
-    setPublicPendingPayments([]);
+    setPublicPendingEntries([]);
     try {
       if (filter === 'public_pending') {
         const fetchedPublicPendings = await getPendingPublicPayments(raffleId);
-        setPublicPendingPayments(fetchedPublicPendings);
+        setPublicPendingEntries(fetchedPublicPendings.filter(p => p.statusInterno !== 'rechazado'));
       } else {
         // Lógica existente para otros estados (confirmados, rechazados internos, etc.)
         let fetchedPayments: Payment[] = [];
@@ -126,11 +128,10 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     fetchPaymentsData(selectedFilter);
   }, [selectedFilter, fetchPaymentsData]);
 
-  const handleInternalStatusChange = async (paymentId: string, newStatus: PaymentStatus) => {
-    // Esta función es para cambiar el estado de pagos ya "internalizados" (en mockTickets o paymentSummary)
+  const handleInternalStatusChange = async (paymentId: string, currentStatus: PaymentStatus, newStatus: PaymentStatus) => {
     try {
-      await updatePaymentStatus(paymentId, newStatus); // Esta función necesitará existir o adaptarse
-      toast({ title: "Éxito", description: `Estado del pago ${paymentId} actualizado a ${paymentStatusConfig[newStatus].label}.` });
+      await updateInternalPaymentStatus(raffleId, paymentId, currentStatus, newStatus);
+      toast({ title: "Éxito", description: `Estado del pago actualizado a ${paymentStatusConfig[newStatus].label}.` });
       fetchPaymentsData(selectedFilter); 
     } catch (error) {
       console.error("Error updating payment status:", error);
@@ -145,14 +146,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsRejectionDialogOpen(true);
   };
 
-  const openRejectionDialogForInternal = (paymentId: string) => {
-    setPaymentToModifyId(paymentId);
-    setIsModifyingPublicPending(false);
-    setSelectedRejectionReason(null);
-    setIsRejectionDialogOpen(true);
-  };
-
-
   const handleConfirmRejection = async () => {
     if (!paymentToModifyId || !selectedRejectionReason) {
       toast({ title: "Error", description: "ID de pago o motivo de rechazo no seleccionado.", variant: "destructive" });
@@ -161,12 +154,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
     try {
       if (isModifyingPublicPending) {
-        // Lógica para rechazar un pago de la subcolección PagosPublicosPendientes
-        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason as string); // `rejectPendingPayment` debe actualizar el doc en la subcolección
+        // Lógica para rechazar un pago del mapa PublicPendingPayments
+        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason as string);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
-      } else {
-        // Lógica para rechazar un pago "interno"
-        await handleInternalStatusChange(paymentToModifyId, selectedRejectionReason as PaymentStatus);
       }
       fetchPaymentsData(selectedFilter);
     } catch (error) {
@@ -180,7 +170,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsModifyingPublicPending(false);
   };
 
-  const openConfirmDialog = (payment: Payment | RawPendingPublicPayment) => {
+  const openConfirmDialog = (payment: Payment | RawPendingPublicPaymentEntry) => {
     setPaymentToConfirm(payment);
     setIsConfirmDialogOpen(true);
   };
@@ -189,13 +179,12 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     if (!paymentToConfirm) return;
 
     try {
-      if ('clientSubmittedAt' in paymentToConfirm) { // Es RawPendingPublicPayment
-        // Lógica para confirmar un pago de la subcolección PagosPublicosPendientes
-        // Esto implica moverlo al paymentSummary de la rifa, generar tickets, etc.
+      if ('clientSubmittedAt' in paymentToConfirm) { // Es RawPendingPublicPaymentEntry
+        // Lógica para confirmar un pago del mapa PublicPendingPayments
         await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
         toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado y procesado.` });
       } else { // Es Payment (interno)
-        await handleInternalStatusChange(paymentToConfirm.paymentId, 'confirmed');
+        // No hay una acción de confirmar desde aquí, la lógica de cambio de estado maneja esto
       }
       fetchPaymentsData(selectedFilter);
     } catch(error) {
@@ -215,7 +204,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const handleConfirmUnconfirmation = () => {
     if (paymentToUnconfirm) {
-      handleInternalStatusChange(paymentToUnconfirm.paymentId, 'pending'); // Asumiendo que 'pending' es el estado al que se revierte
+      // Revertir un pago confirmado a un estado 'rechazado'
+      handleInternalStatusChange(paymentToUnconfirm.paymentId, 'confirmed', 'rejected');
     }
     setIsUnconfirmDialogOpen(false);
     setPaymentToUnconfirm(null);
@@ -236,11 +226,11 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const renderPublicPendingPayments = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos enviados...</p></div>;
-    if (publicPendingPayments.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">Los nuevos envíos aparecerán aquí.</p></div>;
+    if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">Los nuevos envíos aparecerán aquí.</p></div>;
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {publicPendingPayments.map((pending) => (
+        {publicPendingEntries.map((pending) => (
           <Card key={pending.id} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
             <CardHeader>
               <div className="flex justify-between items-start">
@@ -314,7 +304,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <TableHeader>
             <TableRow>
               {!statusesToHideTicketNumber.includes(selectedFilter) && (
-                <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
+                <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket(s)</TableHead>
               )}
               <TableHead className="text-center"><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
               <TableHead className="text-center"><Fingerprint className="h-4 w-4 inline mr-1"/>Cédula</TableHead>
@@ -333,7 +323,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <TableRow key={payment.paymentId}>
                 {!statusesToHideTicketNumber.includes(selectedFilter) && (
                   !statusesToHideTicketNumber.includes(payment.status)
-                  ? <TableCell className="font-medium text-center">{payment.ticketNumber}</TableCell>
+                  ? <TableCell className="font-medium text-center">{Array.isArray(payment.ticketNumbers) ? payment.ticketNumbers.join(', ') : payment.ticketNumber}</TableCell>
                   : <TableCell className="text-center">-</TableCell>
                 )}
                 <TableCell className="text-center">{payment.buyerName || 'N/A'}</TableCell>
@@ -369,16 +359,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     </Button>
                   ) : ( // Para otros estados internos no pendientes
                     <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs text-green-600 hover:bg-green-100 hover:text-green-700 border-green-500 hover:border-green-600 md:w-[130px]"
-                        onClick={() => openConfirmDialog(payment)} // Confirmar un pago que estaba, por ej, rechazado
-                      >
-                        <CheckCircle2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Confirmar</span>
-                      </Button>
                       <Select
-                        onValueChange={(newStatus: PaymentStatus) => handleInternalStatusChange(payment.paymentId, newStatus)}
+                        onValueChange={(newStatus: PaymentStatus) => handleInternalStatusChange(payment.paymentId, payment.status, newStatus)}
                         value={payment.status} 
                       >
                         <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
@@ -386,7 +368,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         </SelectTrigger>
                         <SelectContent>
                           {rejectionReasonOptions 
-                            .filter(opt => opt.value !== payment.status && opt.value !== 'pending' && opt.value !== 'confirmed')
+                            .filter(opt => opt.value !== payment.status)
                             .map(opt => (
                               <SelectItem key={opt.value} value={opt.value} className="text-xs">
                                 {opt.label}
@@ -445,7 +427,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {isModifyingPublicPending 
-                ? "Escriba un motivo breve para el rechazo. Esto podría ser visible para el usuario o para referencia interna." 
+                ? "Escriba un motivo breve para el rechazo. Esto se guardará como referencia interna." 
                 : "Elija el motivo por el cual se rechaza este pago (interno)."}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -505,7 +487,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           </AlertDialogHeader>
           {paymentToConfirm && (
             <div className="py-4 space-y-2">
-              <p className="text-sm"><span className="font-semibold text-muted-foreground">Referencia:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.referenceNumber || (paymentToConfirm as RawPendingPublicPayment).reference || 'N/A'}</span></p>
+              <p className="text-sm"><span className="font-semibold text-muted-foreground">Referencia:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.reference || 'N/A'}</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Cantidad Tickets:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.ticketQuantity || 'N/A'}</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Monto:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.amount.toFixed(2)} Bs.</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Comprador:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.buyerName || 'N/A'}</span></p>
@@ -531,8 +513,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Revertir Confirmación de Pago</AlertDialogTitle>
             <AlertDialogDescription>
-              ¿Está seguro de que desea revertir este pago (interno) a "Pendiente"? 
-              El ticket asociado podría ser invalidado si no se vuelve a confirmar.
+              ¿Está seguro de que desea revertir este pago a un estado de "Rechazado"? 
+              Los tickets asociados deberán ser manejados manualmente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {paymentToUnconfirm && (

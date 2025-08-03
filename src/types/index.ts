@@ -1,6 +1,8 @@
 
 import type { PaymentStatus } from '@/services/payment';
 import * as z from 'zod';
+import type { Timestamp } from 'firebase/firestore';
+
 
 export interface User {
   id: string;
@@ -17,9 +19,29 @@ export interface Prize {
   raffleId?: string; 
 }
 
+// Interfaz para una entrada individual de pago pendiente en el mapa
+export interface RawPendingPublicPaymentEntry {
+  id: string; // La clave del mapa (ID aleatorio del pago pendiente)
+  buyerName: string;
+  buyerId: string;
+  buyerPhoneNumber?: string;
+  buyerEmail?: string;
+  amount: number;
+  reference: string;
+  paymentDate: string; // Fecha que el usuario ingresó
+  paymentMethod: string;
+  ticketQuantity: number;
+  clientSubmittedAt: Timestamp | Date; // Firestore Timestamp
+  raffleTitle?: string; // Opcional, si se guarda
+  statusInterno?: 'rechazado';
+  motivoRechazo?: string;
+  rechazadoAt?: Timestamp | Date;
+}
+
+
 // Define a type for the payment summary map
 export type PaymentSummary = {
-  [key in PaymentStatus]: Record<string, any>; 
+  [key in Exclude<PaymentStatus, 'pending'>]: Record<string, any>; 
 };
 
 export interface Raffle {
@@ -36,6 +58,7 @@ export interface Raffle {
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
   purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
   paymentSummary: PaymentSummary; 
+  PublicPendingPayments: Record<string, Omit<RawPendingPublicPaymentEntry, 'id'>>; // Mapa de pagos pendientes
 }
 
 export interface Ticket {
@@ -73,11 +96,11 @@ export const winnerFormSchema = z.object({
   raffleId: z.string().min(1, "Debe seleccionar una rifa."),
   prizeId: z.string().min(1, "Debe seleccionar un premio."),
   winningTicketNumber: z.string()
-    .regex(/^\d{4}$/, "El número de ticket debe ser de 4 dígitos numéricos (Ej: 0001, 0123, 9999).")
+    .regex(/^\d{3,4}$/, "El número de ticket debe ser de 3 o 4 dígitos numéricos.")
     .refine(val => {
       const num = parseInt(val, 10);
-      return num >= 1 && num <= 9999;
-    }, { message: "El número de ticket debe estar entre 0001 y 9999." }),
+      return num >= 1;
+    }, { message: "El número de ticket debe ser mayor a 0." }),
   awardDate: z.date({ required_error: "La fecha de premiación es obligatoria." }),
   winnerImage: z.string().min(1, "La URL de la imagen del ganador es obligatoria.").url({ message: "Por favor ingrese una URL válida para la imagen." }),
 });
@@ -91,4 +114,3 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
-
