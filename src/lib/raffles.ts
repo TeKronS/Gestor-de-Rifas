@@ -79,6 +79,18 @@ export async function getRaffleById(id: string): Promise<Raffle | null> {
   }
 }
 
+export async function updateRaffleStatus(raffleId: string, newStatus: 'open' | 'closed'): Promise<void> {
+    const raffleDocRef = doc(db, "Rifas", raffleId);
+    try {
+        await updateDoc(raffleDocRef, {
+            status: newStatus
+        });
+    } catch (error) {
+        console.error("Error updating raffle status in Firestore:", error);
+        throw error;
+    }
+}
+
 
 export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> {
     const raffle = await getRaffleById(raffleId);

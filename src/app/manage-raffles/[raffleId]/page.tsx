@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import type { Raffle, Prize } from '@/types';
-import { getRaffleById } from '@/lib/raffles';
+import { getRaffleById, updateRaffleStatus } from '@/lib/raffles';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,21 +13,24 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, Ticket, CalendarDays, DollarSign, Gift, CreditCard, Users, List, ArrowLeft, AlertTriangle, Package, Tag, Hash, Info, TrendingUp } from 'lucide-react';
-import { format, endOfDay } from 'date-fns';
+import { Eye, Ticket, CalendarDays, DollarSign, Gift, CreditCard, Users, List, ArrowLeft, AlertTriangle, Package, Tag, Hash, Info, TrendingUp, Power, PowerOff } from 'lucide-react';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import ManagePayments from '@/components/raffles/ManagePayments';
 import ViewPurchasedTickets from '@/components/raffles/ViewPurchasedTickets';
+import { useToast } from '@/hooks/use-toast';
 
 
 export default function RaffleDetailsPage() {
   const params = useParams();
   const raffleId = params.raffleId as string;
   const router = useRouter();
+  const { toast } = useToast();
 
   const [raffle, setRaffle] = useState<Raffle | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,6 +55,30 @@ export default function RaffleDetailsPage() {
       loadRaffleDetails();
     }
   }, [raffleId]);
+
+  const handleToggleStatus = async () => {
+    if (!raffle) return;
+    setIsUpdatingStatus(true);
+    const newStatus = raffle.status === 'open' ? 'closed' : 'open';
+    try {
+      await updateRaffleStatus(raffle.id, newStatus);
+      setRaffle({ ...raffle, status: newStatus });
+      toast({
+        title: "Estado Actualizado",
+        description: `La rifa ahora está ${newStatus === 'open' ? 'abierta' : 'cerrada'}.`,
+        variant: "default",
+      });
+    } catch (error) {
+      console.error("Error updating raffle status:", error);
+      toast({
+        title: "Error al Actualizar",
+        description: "No se pudo cambiar el estado de la rifa.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -90,7 +117,7 @@ export default function RaffleDetailsPage() {
   }
 
   const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
-  const isClosed = raffle.closeDate && endOfDay(new Date(raffle.closeDate)) < new Date();
+  const isRaffleOpen = raffle.status === 'open';
 
   return (
     <ProtectedRoute>
@@ -104,15 +131,29 @@ export default function RaffleDetailsPage() {
 
         <Card className="shadow-xl">
           <CardHeader className="bg-secondary/50 p-6 rounded-t-lg">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
-              <CardTitle className="text-3xl font-bold text-primary">{raffle.title}</CardTitle>
-              <Badge variant={isClosed ? "destructive" : "default"} className="text-sm px-3 py-1">
-                {isClosed ? "Cerrada" : "Activa"}
-              </Badge>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="flex-1">
+                <CardTitle className="text-3xl font-bold text-primary">{raffle.title}</CardTitle>
+                <CardDescription className="mt-1 text-md">
+                  ID de Rifa: {raffle.id}
+                </CardDescription>
+              </div>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                 <Badge variant={isRaffleOpen ? "default" : "destructive"} className="text-sm px-3 py-1">
+                  {isRaffleOpen ? "Abierta para la venta" : "Cerrada para la venta"}
+                </Badge>
+                <Button
+                  onClick={handleToggleStatus}
+                  disabled={isUpdatingStatus}
+                  variant={isRaffleOpen ? "destructive" : "default"}
+                  size="sm"
+                  className="w-full sm:w-auto"
+                >
+                  {isRaffleOpen ? <PowerOff className="mr-2 h-4 w-4" /> : <Power className="mr-2 h-4 w-4" />}
+                  {isUpdatingStatus ? "Cambiando..." : (isRaffleOpen ? "Cerrar Rifa" : "Abrir Rifa")}
+                </Button>
+              </div>
             </div>
-            <CardDescription className="mt-1 text-md">
-              ID de Rifa: {raffle.id}
-            </CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -134,7 +175,7 @@ export default function RaffleDetailsPage() {
                 {raffle.closeDate && (
                   <div className="flex items-center text-muted-foreground">
                     <CalendarDays className="h-5 w-5 mr-3 text-accent" />
-                    <span>Fecha de Cierre: <span className="font-semibold text-foreground">{format(new Date(raffle.closeDate), "PPP p", { locale: es })}</span></span>
+                    <span>Fecha de Cierre (Opcional): <span className="font-semibold text-foreground">{format(new Date(raffle.closeDate), "PPP p", { locale: es })}</span></span>
                   </div>
                 )}
                  <div className="flex items-center text-muted-foreground">
