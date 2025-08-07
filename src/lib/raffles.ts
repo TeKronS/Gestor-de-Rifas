@@ -41,10 +41,9 @@ export async function getRaffles(): Promise<Raffle[]> {
         createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
         closeDate: (data.closeDate as Timestamp)?.toDate ? (data.closeDate as Timestamp).toDate() : null,
         prizes: data.prizes || [], 
-        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
+        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} },
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
-        PublicPendingPayments: data.PublicPendingPayments || {},
       } as Raffle;
     });
     return rafflesList;
@@ -67,10 +66,9 @@ export async function getRaffleById(id: string): Promise<Raffle | null> {
         createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
         closeDate: (data.closeDate as Timestamp)?.toDate ? (data.closeDate as Timestamp).toDate() : null,
         prizes: data.prizes || [],
-        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} }, // Omitting 'pending'
+        paymentSummary: data.paymentSummary || { confirmed: {}, rejected: {}, late: {}, invalid_date: {}, invalid_amount: {}, null_reference: {} },
         availableTicketNumbers: data.availableTicketNumbers || [],
         purchasedTicketNumbers: data.purchasedTicketNumbers || [],
-        PublicPendingPayments: data.PublicPendingPayments || {},
       } as Raffle;
     } else {
       console.log("No such raffle document!");
@@ -157,27 +155,21 @@ export async function getPaymentsForRaffle(raffleId: string, status?: PaymentSta
 
 export async function getPendingPublicPayments(raffleId: string): Promise<RawPendingPublicPaymentEntry[]> {
   try {
-    const raffleDocRef = doc(db, "Rifas", raffleId);
-    const raffleSnap = await getDoc(raffleDocRef);
-    if (!raffleSnap.exists()) {
+    const pendingPaymentsRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
+    const q = query(pendingPaymentsRef, orderBy("clientSubmittedAt", "asc"));
+    const snapshot = await getDocs(q);
+    
+    if (snapshot.empty) {
       return [];
     }
-    const publicPendingPaymentsMap = raffleSnap.data().PublicPendingPayments || {};
-    
-    // Convertir el mapa a un array de objetos y añadir el id (la clave del mapa)
-    const entries: RawPendingPublicPaymentEntry[] = Object.entries(publicPendingPaymentsMap).map(([id, data]) => ({
-      id,
-      ...data as Omit<RawPendingPublicPaymentEntry, 'id'>
+
+    const entries: RawPendingPublicPaymentEntry[] = snapshot.docs.map(docSnap => ({
+      id: docSnap.id,
+      ...(docSnap.data() as Omit<RawPendingPublicPaymentEntry, 'id'>)
     }));
-
-    // Ordenar por fecha de envío
-    entries.sort((a, b) => {
-        const timeA = (a.clientSubmittedAt as Timestamp)?.toDate ? (a.clientSubmittedAt as Timestamp).toDate().getTime() : 0;
-        const timeB = (b.clientSubmittedAt as Timestamp)?.toDate ? (b.clientSubmittedAt as Timestamp).toDate().getTime() : 0;
-        return timeA - timeB; // Ascendente (más antiguo primero)
-    });
-
-    return entries;
+    
+    // Filtramos los que ya han sido marcados como rechazados para no mostrarlos en la lista de pendientes.
+    return entries.filter(p => p.statusInterno !== 'rechazado');
 
   } catch (error) {
     console.error(`Error fetching pending public payments for raffle ${raffleId}:`, error);
@@ -185,8 +177,9 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
   }
 }
 
-export async function processPendingPayment(raffleId: string, pendingPaymentEntryId: string, paymentData: RawPendingPublicPaymentEntry): Promise<void> {
+export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry): Promise<void> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
+  const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
 
   const batch = writeBatch(db);
 
@@ -204,8 +197,8 @@ export async function processPendingPayment(raffleId: string, pendingPaymentEntr
     const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
     const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
     
-    // Usamos el ID de la entrada pendiente como clave en 'confirmed' para trazabilidad
-    const confirmedPaymentId = pendingPaymentEntryId; 
+    // Usamos el ID del documento pendiente como clave en 'confirmed' para trazabilidad
+    const confirmedPaymentId = pendingPaymentDocId; 
     const confirmedPaymentEntry = {
       buyerName: paymentData.buyerName,
       buyerId: paymentData.buyerId,
@@ -217,7 +210,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentEntr
       processedAt: serverTimestamp(), 
       ticketQuantity: numTicketsToAssign,
       ticketNumbers: assignedTicketNumbers, 
-      originalPendingId: pendingPaymentEntryId, 
+      originalPendingId: pendingPaymentDocId, 
       paymentMethod: paymentData.paymentMethod,
     };
 
@@ -225,10 +218,13 @@ export async function processPendingPayment(raffleId: string, pendingPaymentEntr
       ticketsSold: raffleData.ticketsSold + numTicketsToAssign,
       availableTicketNumbers: remainingAvailableTickets,
       purchasedTicketNumbers: [...raffleData.purchasedTicketNumbers, ...assignedTicketNumbers],
-      [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry,
-      [`PublicPendingPayments.${pendingPaymentEntryId}`]: deleteField() // Elimina la entrada del mapa de pendientes
+      [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry
     });
+    
+    // Eliminar el documento de la subcolección de pendientes una vez procesado.
+    batch.delete(pendingPaymentDocRef);
 
+    // Opcional: Crear documentos individuales para cada ticket confirmado si se quiere para búsqueda pública
     for (const ticketNum of assignedTicketNumbers) {
         const ticketDocRef = doc(collection(db, "Rifas", raffleId, "Tickets")); 
         batch.set(ticketDocRef, {
@@ -253,13 +249,13 @@ export async function processPendingPayment(raffleId: string, pendingPaymentEntr
   }
 }
 
-export async function rejectPendingPayment(raffleId: string, pendingPaymentEntryId: string, reason: string): Promise<void> {
-  const raffleDocRef = doc(db, "Rifas", raffleId);
+export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: string): Promise<void> {
+  const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
   try {
-    await updateDoc(raffleDocRef, {
-      [`PublicPendingPayments.${pendingPaymentEntryId}.statusInterno`]: "rechazado",
-      [`PublicPendingPayments.${pendingPaymentEntryId}.motivoRechazo`]: reason,
-      [`PublicPendingPayments.${pendingPaymentEntryId}.rechazadoAt`]: serverTimestamp()
+    await updateDoc(pendingPaymentDocRef, {
+      statusInterno: "rechazado",
+      motivoRechazo: reason,
+      rechazadoAt: serverTimestamp()
     });
   } catch (error) {
     console.error("Error rejecting pending payment:", error);

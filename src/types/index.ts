@@ -19,9 +19,9 @@ export interface Prize {
   raffleId?: string; 
 }
 
-// Interfaz para una entrada individual de pago pendiente en el mapa
+// Interfaz para un documento de pago pendiente en la subcolección
 export interface RawPendingPublicPaymentEntry {
-  id: string; // La clave del mapa (ID aleatorio del pago pendiente)
+  id: string; // El ID del documento en la subcolección
   buyerName: string;
   buyerId: string;
   buyerPhoneNumber?: string;
@@ -33,7 +33,7 @@ export interface RawPendingPublicPaymentEntry {
   ticketQuantity: number;
   clientSubmittedAt: Timestamp | Date; // Firestore Timestamp
   raffleTitle?: string; // Opcional, si se guarda
-  statusInterno?: 'rechazado';
+  statusInterno?: 'rechazado' | 'confirmado_y_movido'; // Para control interno del admin
   motivoRechazo?: string;
   rechazadoAt?: Timestamp | Date;
 }
@@ -58,7 +58,6 @@ export interface Raffle {
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
   purchasedTicketNumbers: string[]; // Array to store numbers of sold tickets, initially empty
   paymentSummary: PaymentSummary; 
-  PublicPendingPayments: Record<string, Omit<RawPendingPublicPaymentEntry, 'id'>>; // Mapa de pagos pendientes
 }
 
 export interface Ticket {
@@ -114,3 +113,4 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
+

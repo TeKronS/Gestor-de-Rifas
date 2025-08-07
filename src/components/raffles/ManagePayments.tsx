@@ -23,6 +23,19 @@ interface ManagePaymentsProps {
   raffleId: string;
 }
 
+// Interfaz para definir el objeto que se pasa al AlertDialog de confirmación
+// y que puede ser de cualquiera de los dos tipos.
+export interface PaymentToConfirm {
+    id: string;
+    reference?: string | undefined;
+    ticketQuantity: number;
+    amount: number;
+    buyerName?: string;
+    clientSubmittedAt?: Date | Timestamp;
+    paymentDate: Date | string;
+}
+
+
 const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: string; icon: ElementType; color: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pending: { label: "Por Confirmar (Interno)", icon: Clock, color: "bg-yellow-500", variant: "secondary" }, // Legacy or internal use
   public_pending: { label: "Pagos Enviados por Clientes", icon: Inbox, color: "bg-blue-500", variant: "default"},
@@ -55,18 +68,18 @@ const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
 
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [payments, setPayments] = useState<Payment[]>([]); // For processed payments (confirmed, etc.)
-  const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // For payments from the PublicPendingPayments map
+  const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // For payments from the subcollection
   const [selectedFilter, setSelectedFilter] = useState<PaymentStatus | "public_pending">('public_pending');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
   const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
-  const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // This is the KEY of the map entry
+  const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // This is the Document ID from the subcollection
   const [isModifyingPublicPending, setIsModifyingPublicPending] = useState(false);
   const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | string | null>(null);
 
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-  const [paymentToConfirm, setPaymentToConfirm] = useState<Payment | RawPendingPublicPaymentEntry | null>(null);
+  const [paymentToConfirm, setPaymentToConfirm] = useState<RawPendingPublicPaymentEntry | null>(null);
 
   const [isUnconfirmDialogOpen, setIsUnconfirmDialogOpen] = useState(false);
   const [paymentToUnconfirm, setPaymentToUnconfirm] = useState<Payment | null>(null);
@@ -80,10 +93,11 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       if (filter === 'public_pending') {
         const fetchedPublicPendings = await getPendingPublicPayments(raffleId);
-        setPublicPendingEntries(fetchedPublicPendings.filter(p => p.statusInterno !== 'rechazado'));
+        setPublicPendingEntries(fetchedPublicPendings);
       } else {
         let fetchedPayments: Payment[] = [];
         if (filter === 'rejected') {
+          // You might want a dedicated function to fetch all rejected payments from various sources if needed
           const rejectionStatuses: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
           const promises = rejectionStatuses.map(s => getPaymentsForRaffle(raffleId, s));
           const results = await Promise.all(promises);
@@ -146,7 +160,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsModifyingPublicPending(false);
   };
 
-  const openConfirmDialog = (payment: Payment | RawPendingPublicPaymentEntry) => {
+  const openConfirmDialog = (payment: RawPendingPublicPaymentEntry) => {
     setPaymentToConfirm(payment);
     setIsConfirmDialogOpen(true);
   };
@@ -155,12 +169,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     if (!paymentToConfirm) return;
 
     try {
-      if ('clientSubmittedAt' in paymentToConfirm) { // Es RawPendingPublicPaymentEntry
-        await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
-        toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado y procesado.` });
-      } else { 
-        // No action needed for internal payments here
-      }
+      await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
+      toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado y procesado.` });
       fetchPaymentsData(selectedFilter);
     } catch(error) {
         console.error("Error al confirmar pago:", error);
@@ -218,7 +228,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 )}
               </div>
               <CardDescription>
-                Enviado: {pending.clientSubmittedAt ? format( (pending.clientSubmittedAt as Timestamp).toDate ? (pending.clientSubmittedAt as Timestamp).toDate() : new Date(pending.clientSubmittedAt as Date), "PPP p", { locale: es }) : 'Fecha desconocida'}
+                Enviado: {pending.clientSubmittedAt ? format( (pending.clientSubmittedAt as Timestamp)?.toDate ? (pending.clientSubmittedAt as Timestamp).toDate() : new Date(pending.clientSubmittedAt as Date), "PPP p", { locale: es }) : 'Fecha desconocida'}
                 <br />
                 Por: {pending.buyerName} (CI: {pending.buyerId})
               </CardDescription>
@@ -453,10 +463,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmar Pago</AlertDialogTitle>
             <AlertDialogDescription>
-              {paymentToConfirm && 'clientSubmittedAt' in paymentToConfirm 
-                ? "¿Está seguro de procesar este pago enviado por el cliente? Se asignarán tickets y se registrará como confirmado."
-                : "¿Está seguro de que desea confirmar este pago (interno)? Esta acción es irreversible."
-              }
+              ¿Está seguro de procesar este pago enviado por el cliente? Se asignarán tickets y se registrará como confirmado.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {paymentToConfirm && (
@@ -465,11 +472,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Cantidad Tickets:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.ticketQuantity || 'N/A'}</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Monto:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.amount.toFixed(2)} Bs.</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Comprador:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToConfirm.buyerName || 'N/A'}</span></p>
-               {'clientSubmittedAt' in paymentToConfirm ? (
-                 <p className="text-sm"><span className="font-semibold text-muted-foreground">Enviado (Cliente):</span> <span className="ml-2 p-1 bg-secondary rounded">{format((paymentToConfirm.clientSubmittedAt as Timestamp).toDate(), "PPP p", { locale: es })}</span></p>
-               ) : (
-                 <p className="text-sm"><span className="font-semibold text-muted-foreground">Fecha Pago (Interno):</span> <span className="ml-2 p-1 bg-secondary rounded">{format(new Date(paymentToConfirm.paymentDate), "PPP p", { locale: es })}</span></p>
-               )}
+               <p className="text-sm"><span className="font-semibold text-muted-foreground">Enviado (Cliente):</span> <span className="ml-2 p-1 bg-secondary rounded">{format((paymentToConfirm.clientSubmittedAt as Timestamp).toDate(), "PPP p", { locale: es })}</span></p>
             </div>
           )}
           <AlertDialogFooter>
@@ -509,3 +512,4 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
