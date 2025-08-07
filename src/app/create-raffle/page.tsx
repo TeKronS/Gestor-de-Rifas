@@ -87,7 +87,6 @@ export default function CreateRafflePage() {
           availableTicketNumbers: shuffledTicketNumbers,
           purchasedTicketNumbers: [],
           paymentSummary: initialPaymentSummary,
-          PublicPendingPayments: {}, // Inicializar como un objeto vacío
         };
 
         const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
