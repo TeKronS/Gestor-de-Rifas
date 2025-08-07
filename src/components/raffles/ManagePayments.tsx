@@ -268,7 +268,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 onClick={() => openConfirmDialog(pending)}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span>Confirmar y Procesar</span>
+                <span>Confirmar</span>
               </Button>
             </CardFooter>
           </Card>
