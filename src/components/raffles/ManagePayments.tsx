@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
 import type { RawPendingPublicPaymentEntry } from '@/types';
-import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus } from '@/lib/raffles'; // Nuevas funciones
+import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus, getPaymentsForRaffle } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -256,19 +256,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-1/2 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 whitespace-normal"
+                className="w-full sm:w-1/2 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
                 onClick={() => openRejectionDialogForPublicPending(pending.id)}
               >
                 <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span>Rechazar</span>
+                <span className="whitespace-normal leading-tight">Rechazar</span>
               </Button>
               <Button
                 size="sm"
-                className="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white h-auto py-2 whitespace-normal"
+                className="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                 onClick={() => openConfirmDialog(pending)}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span>Confirmar</span>
+                <span className="whitespace-normal leading-tight">Confirmar</span>
               </Button>
             </CardFooter>
           </Card>
@@ -458,7 +458,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => { setIsConfirmDialogOpen(false); setPaymentToConfirm(null); }}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmPayment} className="bg-green-600 hover:bg-green-700 text-white">
-              Confirmar Pago
+              Confirmar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
