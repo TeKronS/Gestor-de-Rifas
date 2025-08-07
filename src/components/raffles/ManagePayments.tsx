@@ -37,7 +37,7 @@ const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: str
 const paymentStatusOptions: { value: PaymentStatus | "public_pending"; label: string }[] = [
   { value: 'public_pending', label: paymentStatusConfig.public_pending.label },
   { value: 'confirmed', label: paymentStatusConfig.confirmed.label },
-  { value: 'rejected', label: paymentStatusConfig.rejected.label },
+  { value: 'rejected', label: "Rechazados" }, // Label general para el botón de filtro
 ];
 
 const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
@@ -356,13 +356,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 key={opt.value}
                 variant={selectedFilter === opt.value ? "default" : "outline"}
                 onClick={() => setSelectedFilter(opt.value)}
-                className={`w-full text-xs md:text-sm py-2.5 px-2 h-auto min-h-[44px] shadow-md hover:shadow-lg transition-shadow 
-                  ${selectedFilter === opt.value 
-                    ? (opt.value === 'public_pending' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-accent text-accent-foreground hover:bg-accent/90') 
-                    : 'text-primary hover:bg-primary/10'
+                className={cn(`w-full text-xs md:text-sm py-2.5 px-2 h-auto min-h-[44px] shadow-md hover:shadow-lg transition-shadow`, 
+                  {
+                    'bg-primary text-primary-foreground hover:bg-primary/90': selectedFilter === opt.value,
+                    'text-primary hover:bg-primary/10': selectedFilter !== opt.value,
+                    'col-span-1 sm:col-span-3': opt.value === 'public_pending'
                   }
-                  ${opt.value === 'public_pending' ? 'col-span-1 sm:col-span-3' : ''}
-                `}
+                )}
               >
                 {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-5 w-5 mr-1.5" })}
                 <span className="truncate">{opt.label}</span>
