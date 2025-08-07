@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
-import type { RawPendingPublicPaymentEntry } from '@/types';
+import type { RawPendingPublicPaymentEntry, Payment } from '@/types';
 import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus, getPaymentsForRaffle } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -57,12 +57,12 @@ const paymentStatusOptions: { value: PaymentStatus | "public_pending"; label: st
   { value: 'null_reference', label: paymentStatusConfig.null_reference.label },
 ];
 
-const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
-  { value: 'late', label: paymentStatusConfig.late.label },
-  { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
-  { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label },
-  { value: 'null_reference', label: paymentStatusConfig.null_reference.label },
-  { value: 'rejected', label: "Rechazo Genérico" },
+const rejectionReasonOptions: { value: PaymentStatus | string; label: string }[] = [
+  { value: 'invalid_amount', label: 'Monto Inválido' },
+  { value: 'invalid_date', label: 'Fecha Inválida' },
+  { value: 'late', label: 'Compra Tardía (Fecha de pago fuera de término)' },
+  { value: 'null_reference', label: 'Referencia no encontrada o inválida' },
+  { value: 'rejected', label: "Otro motivo (Rechazo Genérico)" },
 ];
 
 
@@ -168,7 +168,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
     try {
       await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
-      toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado y procesado.` });
+      toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
       fetchPaymentsData(selectedFilter);
     } catch(error) {
         console.error("Error al confirmar pago:", error);
@@ -410,17 +410,24 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               Rechazar Pago Enviado por Cliente
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Escriba un motivo breve para el rechazo. Esto se guardará como referencia interna.
+              Seleccione un motivo para el rechazo. Esto se guardará como referencia interna.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
-              <Input 
-                placeholder="Motivo del rechazo (ej: Referencia no encontrada, Monto incorrecto)"
-                value={typeof selectedRejectionReason === 'string' ? selectedRejectionReason : ''}
-                onChange={(e) => setSelectedRejectionReason(e.target.value)}
-              />
+            <Select onValueChange={(value) => setSelectedRejectionReason(value)}>
+                <SelectTrigger>
+                    <SelectValue placeholder="Seleccione un motivo de rechazo" />
+                </SelectTrigger>
+                <SelectContent>
+                    {rejectionReasonOptions.map(option => (
+                        <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
             {isRejectionDialogOpen && !selectedRejectionReason && ( 
-                <p className="text-sm text-red-500 mt-2">Debe seleccionar o ingresar un motivo.</p>
+                <p className="text-sm text-red-500 mt-2">Debe seleccionar un motivo.</p>
             )}
           </div>
           <AlertDialogFooter>
@@ -492,3 +499,5 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
+    
