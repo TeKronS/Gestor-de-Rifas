@@ -53,6 +53,7 @@ export interface Raffle {
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
   closeDate?: Date | null; // Firestore will store null if undefined, Date if provided
   prizes: Prize[];
+  status: 'open' | 'closed'; // Manual status for sales
   createdAt: Date; // Will be a Firestore Timestamp, converted to Date on fetch
   ticketsSold: number;
   availableTicketNumbers: string[]; // Array of shuffled ticket numbers
@@ -87,6 +88,7 @@ export interface RaffleFormData {
   price: number;
   minTicketsPerPurchase: number;
   closeDate?: Date;
+  status: 'open' | 'closed';
   prizes: PrizeFormData[];
 }
 
@@ -113,4 +115,3 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
-

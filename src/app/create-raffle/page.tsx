@@ -76,12 +76,13 @@ export default function CreateRafflePage() {
 
         const raffleToCreate = {
           title: data.title,
-          imageUrl: data.imageUrl, // Now mandatory
+          imageUrl: data.imageUrl,
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,
           closeDate: data.closeDate || null,
           prizes: prizesForFirestore,
+          status: data.status, // Add status field here
           createdAt: serverTimestamp(),
           ticketsSold: 0,
           availableTicketNumbers: shuffledTicketNumbers,
@@ -92,9 +93,6 @@ export default function CreateRafflePage() {
         const newRaffleDocRef = doc(db, "Rifas", formattedRaffleId);
         transaction.set(newRaffleDocRef, raffleToCreate);
         
-        // No es necesario crear la subcolección PublicPendingPayments aquí.
-        // Se creará automáticamente cuando se añada el primer documento a ella.
-
         return formattedRaffleId;
       });
       

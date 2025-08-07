@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight } from 'lucide-react';
 import type { RaffleFormData, PrizeFormData } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -39,6 +39,7 @@ const raffleFormSchema = z.object({
     .int({ message: 'La cantidad mínima de tickets por compra debe ser un número entero.' })
     .min(1, {message: 'La cantidad mínima de tickets por compra debe ser al menos 1.'}),
   closeDate: z.date().optional(),
+  status: z.enum(['open', 'closed'], { required_error: 'Debe seleccionar un estado para la rifa.' }),
   prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
 });
 
@@ -59,6 +60,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
       ticketQuantity: 999,
       price: 1, 
       minTicketsPerPurchase: 1,
+      status: 'open', // Default status for new raffles
       prizes: [{ name: '', brand: '', model: '', serial: '' }],
     },
   });
@@ -186,47 +188,72 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 </FormItem>
               )}
             />
-
-            <FormField
-              control={form.control}
-              name="closeDate"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Fecha de Cierre (Opcional)</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estado de la Rifa *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, "PPP", { locale: es })
-                          ) : (
-                            <span>Seleccione una fecha</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
+                        <SelectTrigger>
+                           <ToggleRight className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <SelectValue placeholder="Seleccione un estado" className="pl-10"/>
+                        </SelectTrigger>
                       </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) => date < new Date(new Date().setHours(0,0,0,0)) } // Disable past dates
-                        initialFocus
-                        locale={es}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                      <SelectContent>
+                        <SelectItem value="open">Abierta (Se pueden comprar tickets)</SelectItem>
+                        <SelectItem value="closed">Cerrada (No se pueden comprar tickets)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="closeDate"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Fecha de Cierre (Opcional)</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP", { locale: es })
+                            ) : (
+                              <span>Seleccione una fecha</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) => date < new Date(new Date().setHours(0,0,0,0)) } // Disable past dates
+                          initialFocus
+                          locale={es}
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div>
               <FormLabel className="text-lg font-semibold">Lista de Premios *</FormLabel>
@@ -329,4 +356,3 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     </Card>
   );
 }
-
