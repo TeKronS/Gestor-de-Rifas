@@ -31,13 +31,22 @@ const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: str
   invalid_date: { label: "Fecha Inválida", icon: CalendarDays, color: "bg-red-500", variant: "destructive" },
   invalid_amount: { label: "Monto Inválido", icon: DollarSign, color: "bg-red-600", variant: "destructive" },
   null_reference: { label: "Referencia Nula", icon: HelpCircle, color: "bg-purple-500", variant: "outline" },
-  rejected: { label: "Rechazado", icon: XCircle, color: "bg-red-700", variant: "destructive" },
+  rejected: { label: "Rechazado (Otro)", icon: XCircle, color: "bg-red-700", variant: "destructive" },
 };
 
-const paymentStatusOptions: { value: PaymentStatus | "public_pending"; label: string }[] = [
+const mainFilterOptions: { value: PaymentStatus | "public_pending"; label: string }[] = [
   { value: 'public_pending', label: paymentStatusConfig.public_pending.label },
   { value: 'confirmed', label: paymentStatusConfig.confirmed.label },
-  { value: 'rejected', label: "Rechazados" }, // Label general para el botón de filtro
+  { value: 'rejected', label: "Pagos Rechazados" },
+];
+
+const rejectionSubFilterOptions: { value: PaymentStatus | "all"; label: string; icon: ElementType }[] = [
+    { value: 'all', label: 'Todos los Rechazados', icon: ListChecks },
+    { value: 'late', label: paymentStatusConfig.late.label, icon: paymentStatusConfig.late.icon },
+    { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label, icon: paymentStatusConfig.invalid_date.icon },
+    { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label, icon: paymentStatusConfig.invalid_amount.icon },
+    { value: 'null_reference', label: paymentStatusConfig.null_reference.label, icon: paymentStatusConfig.null_reference.icon },
+    { value: 'rejected', label: paymentStatusConfig.rejected.label, icon: paymentStatusConfig.rejected.icon },
 ];
 
 const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
@@ -48,11 +57,12 @@ const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'rejected', label: "Otro motivo (Rechazo Genérico)" },
 ];
 
-
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
-  const [payments, setPayments] = useState<Payment[]>([]); // For processed payments (confirmed, etc.)
+  const [allPayments, setAllPayments] = useState<Payment[]>([]); // For processed payments (confirmed, rejected, etc.)
+  const [displayedPayments, setDisplayedPayments] = useState<Payment[]>([]); // What is actually shown in the table
   const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // For payments from the subcollection
-  const [selectedFilter, setSelectedFilter] = useState<PaymentStatus | "public_pending">('public_pending');
+  const [selectedMainFilter, setSelectedMainFilter] = useState<PaymentStatus | "public_pending">('public_pending');
+  const [selectedRejectionSubFilter, setSelectedRejectionSubFilter] = useState<PaymentStatus | 'all'>('all');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -70,7 +80,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const fetchPaymentsData = useCallback(async (filter: PaymentStatus | "public_pending") => {
     setIsLoading(true);
-    setPayments([]);
+    setAllPayments([]);
     setPublicPendingEntries([]);
     try {
       if (filter === 'public_pending') {
@@ -78,7 +88,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         setPublicPendingEntries(fetchedPublicPendings);
       } else {
         const fetchedPayments = await getPaymentsForRaffle(raffleId, filter as PaymentStatus);
-        setPayments(fetchedPayments);
+        setAllPayments(fetchedPayments);
       }
     } catch (error) {
       console.error("Error fetching payments:", error);
@@ -89,14 +99,28 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   }, [raffleId, toast]);
 
   useEffect(() => {
-    fetchPaymentsData(selectedFilter);
-  }, [selectedFilter, fetchPaymentsData]);
+    fetchPaymentsData(selectedMainFilter);
+    setSelectedRejectionSubFilter('all'); // Reset sub-filter when main filter changes
+  }, [selectedMainFilter, fetchPaymentsData]);
+
+  // Effect to filter the displayed payments based on the sub-filter
+  useEffect(() => {
+    if (selectedMainFilter === 'rejected') {
+      if (selectedRejectionSubFilter === 'all') {
+        setDisplayedPayments(allPayments);
+      } else {
+        setDisplayedPayments(allPayments.filter(p => p.status === selectedRejectionSubFilter));
+      }
+    } else {
+       setDisplayedPayments(allPayments);
+    }
+  }, [allPayments, selectedRejectionSubFilter, selectedMainFilter]);
 
   const handleInternalStatusChange = async (paymentId: string, currentStatus: PaymentStatus, newStatus: PaymentStatus) => {
     try {
       await updateInternalPaymentStatus(raffleId, paymentId, currentStatus, newStatus);
       toast({ title: "Éxito", description: `Estado del pago actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      fetchPaymentsData(selectedFilter); 
+      fetchPaymentsData(selectedMainFilter); 
     } catch (error) {
       console.error("Error updating payment status:", error);
       toast({ title: "Error", description: "No se pudo actualizar el estado del pago.", variant: "destructive" });
@@ -118,7 +142,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
         await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
-      fetchPaymentsData(selectedFilter);
+      fetchPaymentsData(selectedMainFilter);
     } catch (error) {
        console.error("Error al rechazar pago:", error);
        toast({ title: "Error", description: "No se pudo procesar el rechazo del pago.", variant: "destructive" });
@@ -140,7 +164,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
-      fetchPaymentsData(selectedFilter);
+      fetchPaymentsData(selectedMainFilter);
     } catch(error) {
         console.error("Error al confirmar pago:", error);
         const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
@@ -248,17 +272,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     );
   };
 
-
-  const renderInternalPaymentsTable = () => { // For states like confirmed, rejected (internal), etc.
+  const renderInternalPaymentsTable = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos...</p></div>;
-    if (payments.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><AlertCircle className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos en estado "{paymentStatusConfig[selectedFilter as PaymentStatus]?.label || selectedFilter}".</p><p className="text-muted-foreground">Seleccione otro estado o verifique más tarde.</p></div>;
+    if (displayedPayments.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><AlertCircle className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos en este estado.</p><p className="text-muted-foreground">Seleccione otro filtro o verifique más tarde.</p></div>;
+    
+    const currentMainFilter = selectedMainFilter as PaymentStatus;
+    const hideTickets = statusesToHideTicketNumber.includes(currentMainFilter);
     
     return (
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              {!statusesToHideTicketNumber.includes(selectedFilter) && (
+              {!hideTickets && (
                 <TableHead className="text-center"><Hash className="h-4 w-4 inline mr-1"/>Ticket(s)</TableHead>
               )}
               <TableHead className="text-center"><UserCircle2 className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
@@ -274,9 +300,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {payments.map((payment) => (
+            {displayedPayments.map((payment) => (
               <TableRow key={payment.paymentId}>
-                {!statusesToHideTicketNumber.includes(selectedFilter) && (
+                {!hideTickets && (
                   !statusesToHideTicketNumber.includes(payment.status)
                   ? <TableCell className="font-medium text-center">{Array.isArray(payment.ticketNumbers) ? payment.ticketNumbers.join(', ') : payment.ticketNumber}</TableCell>
                   : <TableCell className="text-center">-</TableCell>
@@ -351,15 +377,15 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       <CardContent className="space-y-6">
         <div className="space-y-2 md:space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
-            {paymentStatusOptions.map(opt => (
+            {mainFilterOptions.map(opt => (
               <Button
                 key={opt.value}
-                variant={selectedFilter === opt.value ? "default" : "outline"}
-                onClick={() => setSelectedFilter(opt.value)}
+                variant={selectedMainFilter === opt.value ? "default" : "outline"}
+                onClick={() => setSelectedMainFilter(opt.value)}
                 className={cn(`w-full text-xs md:text-sm py-2.5 px-2 h-auto min-h-[44px] shadow-md hover:shadow-lg transition-shadow`, 
                   {
-                    'bg-primary text-primary-foreground hover:bg-primary/90': selectedFilter === opt.value,
-                    'text-primary hover:bg-primary/10': selectedFilter !== opt.value,
+                    'bg-primary text-primary-foreground hover:bg-primary/90': selectedMainFilter === opt.value,
+                    'text-primary hover:bg-primary/10': selectedMainFilter !== opt.value,
                     'col-span-1 sm:col-span-3': opt.value === 'public_pending'
                   }
                 )}
@@ -369,8 +395,26 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </Button>
             ))}
           </div>
+          {selectedMainFilter === 'rejected' && (
+             <div className="border-t pt-4">
+                 <p className="text-sm font-medium text-muted-foreground mb-2">Filtrar por motivo de rechazo:</p>
+                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+                     {rejectionSubFilterOptions.map(opt => (
+                         <Button
+                             key={opt.value}
+                             variant={selectedRejectionSubFilter === opt.value ? "secondary" : "ghost"}
+                             onClick={() => setSelectedRejectionSubFilter(opt.value)}
+                             className="w-full text-xs h-auto min-h-[40px] py-1 px-2 justify-start"
+                         >
+                            <opt.icon className="h-4 w-4 mr-1.5 flex-shrink-0" />
+                            <span className="truncate leading-tight">{opt.label}</span>
+                         </Button>
+                     ))}
+                 </div>
+             </div>
+          )}
         </div>
-        {selectedFilter === 'public_pending' ? renderPublicPendingPayments() : renderInternalPaymentsTable()}
+        {selectedMainFilter === 'public_pending' ? renderPublicPendingPayments() : renderInternalPaymentsTable()}
       </CardContent>
 
       {/* AlertDialog para Rechazar */}
@@ -469,7 +513,3 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
-
-    
-
-    
