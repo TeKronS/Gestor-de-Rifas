@@ -14,7 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Eye, Ticket, CalendarDays, DollarSign, Gift, CreditCard, Users, List, ArrowLeft, AlertTriangle, Package, Tag, Hash, Info, TrendingUp } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import ManagePayments from '@/components/raffles/ManagePayments';
@@ -90,7 +90,7 @@ export default function RaffleDetailsPage() {
   }
 
   const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
-  const isClosed = raffle.closeDate && new Date(raffle.closeDate) < new Date();
+  const isClosed = raffle.closeDate && endOfDay(new Date(raffle.closeDate)) < new Date();
 
   return (
     <ProtectedRoute>

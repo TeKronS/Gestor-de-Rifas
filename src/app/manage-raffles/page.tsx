@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Eye, Ticket, CalendarDays, DollarSign, ArrowLeft, ListFilter, Search, AlertTriangle } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Input } from '@/components/ui/input';
@@ -47,9 +47,9 @@ export default function ManageRafflesPage() {
     let currentRaffles = [...raffles];
 
     if (filterStatus === 'active') {
-      currentRaffles = currentRaffles.filter(r => !r.closeDate || new Date(r.closeDate) >= new Date());
+      currentRaffles = currentRaffles.filter(r => !r.closeDate || endOfDay(new Date(r.closeDate)) >= new Date());
     } else if (filterStatus === 'closed') {
-      currentRaffles = currentRaffles.filter(r => r.closeDate && new Date(r.closeDate) < new Date());
+      currentRaffles = currentRaffles.filter(r => r.closeDate && endOfDay(new Date(r.closeDate)) < new Date());
     }
     
     if (searchTerm) {
@@ -164,7 +164,7 @@ export default function ManageRafflesPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredRaffles.map((raffle) => {
                 const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
-                const isClosed = raffle.closeDate && new Date(raffle.closeDate) < new Date();
+                const isClosed = raffle.closeDate && endOfDay(new Date(raffle.closeDate)) < new Date();
                 return (
                   <Card key={raffle.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
                     <CardHeader>
@@ -215,4 +215,3 @@ export default function ManageRafflesPage() {
     </ProtectedRoute>
   );
 }
-
