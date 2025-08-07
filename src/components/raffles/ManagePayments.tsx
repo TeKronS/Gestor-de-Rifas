@@ -248,7 +248,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </div>
               <div className="flex items-center text-sm">
                 <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
-                Fecha Pago (Usuario): <span className="font-semibold ml-1">{pending.paymentDate}</span>
+                Fecha Pago: <span className="font-semibold ml-1">{pending.paymentDate}</span>
               </div>
               {pending.buyerPhoneNumber && <div className="flex items-center text-sm"><Phone className="mr-2 h-4 w-4 text-muted-foreground" />Tel: <span className="font-semibold ml-1">{pending.buyerPhoneNumber}</span></div>}
               {pending.buyerEmail && <div className="flex items-center text-sm"><Mail className="mr-2 h-4 w-4 text-muted-foreground" />Email: <span className="font-semibold ml-1">{pending.buyerEmail}</span></div>}
@@ -512,4 +512,3 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
-
