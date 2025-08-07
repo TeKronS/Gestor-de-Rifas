@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
 import type { RawPendingPublicPaymentEntry } from '@/types';
-import { getPaymentsForRaffle, getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus } from '@/lib/raffles'; // Nuevas funciones
+import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus } from '@/lib/raffles'; // Nuevas funciones
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -144,10 +144,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
 
     try {
-      if (isModifyingPublicPending) {
         await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason as string);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
-      }
       fetchPaymentsData(selectedFilter);
     } catch (error) {
        console.error("Error al rechazar pago:", error);
@@ -258,17 +256,19 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-auto text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600"
+                className="w-full sm:w-1/2 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 whitespace-normal"
                 onClick={() => openRejectionDialogForPublicPending(pending.id)}
               >
-                <XCircle className="mr-2 h-4 w-4" /> Rechazar
+                <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                <span>Rechazar</span>
               </Button>
               <Button
                 size="sm"
-                className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white"
+                className="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white h-auto py-2 whitespace-normal"
                 onClick={() => openConfirmDialog(pending)}
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" /> Confirmar y Procesar
+                <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                <span>Confirmar y Procesar</span>
               </Button>
             </CardFooter>
           </Card>
@@ -407,38 +407,18 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {isModifyingPublicPending ? "Rechazar Pago Enviado por Cliente" : "Seleccionar Motivo de Rechazo (Interno)"}
+              Rechazar Pago Enviado por Cliente
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {isModifyingPublicPending 
-                ? "Escriba un motivo breve para el rechazo. Esto se guardará como referencia interna." 
-                : "Elija el motivo por el cual se rechaza este pago (interno)."}
+              Escriba un motivo breve para el rechazo. Esto se guardará como referencia interna.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
-            {isModifyingPublicPending ? (
               <Input 
                 placeholder="Motivo del rechazo (ej: Referencia no encontrada, Monto incorrecto)"
                 value={typeof selectedRejectionReason === 'string' ? selectedRejectionReason : ''}
                 onChange={(e) => setSelectedRejectionReason(e.target.value)}
               />
-            ) : (
-              <Select
-                value={selectedRejectionReason as PaymentStatus || ''}
-                onValueChange={(value) => setSelectedRejectionReason(value as PaymentStatus)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccione un motivo..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {rejectionReasonOptions.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             {isRejectionDialogOpen && !selectedRejectionReason && ( 
                 <p className="text-sm text-red-500 mt-2">Debe seleccionar o ingresar un motivo.</p>
             )}
