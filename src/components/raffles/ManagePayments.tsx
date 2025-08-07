@@ -244,14 +244,14 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 Fecha Pago: <span className="font-semibold ml-1">{pending.paymentDate}</span>
               </div>
               {pending.buyerPhoneNumber && <div className="flex items-center text-sm"><Phone className="mr-2 h-4 w-4 text-muted-foreground" />Tel: <span className="font-semibold ml-1">{pending.buyerPhoneNumber}</span></div>}
-              {pending.buyerEmail && <div className="flex items-center text-sm"><Mail className="mr-2 h-4 w-4 text-muted-foreground" />Email: <span className="font-semibold ml-1">{pending.buyerEmail}</span></div>}
+              {pending.buyerEmail && <div className="flex items-center text-sm"><Mail className="mr-2 h-4 w-4 text-muted-foreground" />Email: <span className="font-semibold ml-1 break-all">{pending.buyerEmail}</span></div>}
 
             </CardContent>
             <CardFooter className="flex flex-col sm:flex-row justify-end gap-2 border-t pt-4 mt-auto">
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-1/2 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                className="w-full sm:w-auto flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
                 onClick={() => openRejectionDialogForPublicPending(pending.id)}
               >
                 <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
@@ -259,7 +259,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </Button>
               <Button
                 size="sm"
-                className="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                className="w-full sm:w-auto flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                 onClick={() => openConfirmDialog(pending)}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
