@@ -23,19 +23,6 @@ interface ManagePaymentsProps {
   raffleId: string;
 }
 
-// Interfaz para definir el objeto que se pasa al AlertDialog de confirmación
-// y que puede ser de cualquiera de los dos tipos.
-export interface PaymentToConfirm {
-    id: string;
-    reference?: string | undefined;
-    ticketQuantity: number;
-    amount: number;
-    buyerName?: string;
-    clientSubmittedAt?: Date | Timestamp;
-    paymentDate: Date | string;
-}
-
-
 const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: string; icon: ElementType; color: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pending: { label: "Por Confirmar (Interno)", icon: Clock, color: "bg-yellow-500", variant: "secondary" }, // Legacy or internal use
   public_pending: { label: "Pagos Enviados por Clientes", icon: Inbox, color: "bg-blue-500", variant: "default"},
@@ -44,20 +31,16 @@ const paymentStatusConfig: Record<PaymentStatus | "public_pending", { label: str
   invalid_date: { label: "Fecha Inválida", icon: CalendarDays, color: "bg-red-500", variant: "destructive" },
   invalid_amount: { label: "Monto Inválido", icon: DollarSign, color: "bg-red-600", variant: "destructive" },
   null_reference: { label: "Referencia Nula", icon: HelpCircle, color: "bg-purple-500", variant: "outline" },
-  rejected: { label: "Rechazado (General)", icon: XCircle, color: "bg-red-700", variant: "destructive" },
+  rejected: { label: "Rechazado", icon: XCircle, color: "bg-red-700", variant: "destructive" },
 };
 
 const paymentStatusOptions: { value: PaymentStatus | "public_pending"; label: string }[] = [
   { value: 'public_pending', label: paymentStatusConfig.public_pending.label },
   { value: 'confirmed', label: paymentStatusConfig.confirmed.label },
   { value: 'rejected', label: paymentStatusConfig.rejected.label },
-  { value: 'late', label: paymentStatusConfig.late.label },
-  { value: 'invalid_date', label: paymentStatusConfig.invalid_date.label },
-  { value: 'invalid_amount', label: paymentStatusConfig.invalid_amount.label },
-  { value: 'null_reference', label: paymentStatusConfig.null_reference.label },
 ];
 
-const rejectionReasonOptions: { value: PaymentStatus | string; label: string }[] = [
+const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'invalid_amount', label: 'Monto Inválido' },
   { value: 'invalid_date', label: 'Fecha Inválida' },
   { value: 'late', label: 'Compra Tardía (Fecha de pago fuera de término)' },
@@ -75,8 +58,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
   const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // This is the Document ID from the subcollection
-  const [isModifyingPublicPending, setIsModifyingPublicPending] = useState(false);
-  const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | string | null>(null);
+  const [selectedRejectionReason, setSelectedRejectionReason] = useState<PaymentStatus | null>(null);
 
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [paymentToConfirm, setPaymentToConfirm] = useState<RawPendingPublicPaymentEntry | null>(null);
@@ -95,16 +77,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         const fetchedPublicPendings = await getPendingPublicPayments(raffleId);
         setPublicPendingEntries(fetchedPublicPendings);
       } else {
-        let fetchedPayments: Payment[] = [];
-        if (filter === 'rejected') {
-          // You might want a dedicated function to fetch all rejected payments from various sources if needed
-          const rejectionStatuses: PaymentStatus[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
-          const promises = rejectionStatuses.map(s => getPaymentsForRaffle(raffleId, s));
-          const results = await Promise.all(promises);
-          fetchedPayments = results.flat().sort((a,b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
-        } else {
-          fetchedPayments = await getPaymentsForRaffle(raffleId, filter as PaymentStatus);
-        }
+        const fetchedPayments = await getPaymentsForRaffle(raffleId, filter as PaymentStatus);
         setPayments(fetchedPayments);
       }
     } catch (error) {
@@ -132,7 +105,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   
   const openRejectionDialogForPublicPending = (pendingPaymentId: string) => {
     setPaymentToModifyId(pendingPaymentId);
-    setIsModifyingPublicPending(true);
     setSelectedRejectionReason(null);
     setIsRejectionDialogOpen(true);
   };
@@ -144,7 +116,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
 
     try {
-        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason as string);
+        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
       fetchPaymentsData(selectedFilter);
     } catch (error) {
@@ -155,7 +127,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsRejectionDialogOpen(false);
     setPaymentToModifyId(null);
     setSelectedRejectionReason(null);
-    setIsModifyingPublicPending(false);
   };
 
   const openConfirmDialog = (payment: RawPendingPublicPaymentEntry) => {
@@ -379,7 +350,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-2 md:space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 md:gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
             {paymentStatusOptions.map(opt => (
               <Button
                 key={opt.value}
@@ -390,7 +361,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     ? (opt.value === 'public_pending' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-accent text-accent-foreground hover:bg-accent/90') 
                     : 'text-primary hover:bg-primary/10'
                   }
-                  ${opt.value === 'public_pending' ? 'col-span-1 sm:col-span-2 lg:col-span-3' : ''}
+                  ${opt.value === 'public_pending' ? 'col-span-1 sm:col-span-3' : ''}
                 `}
               >
                 {paymentStatusConfig[opt.value]?.icon && React.createElement(paymentStatusConfig[opt.value].icon, { className: "h-5 w-5 mr-1.5" })}
@@ -410,11 +381,11 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               Rechazar Pago Enviado por Cliente
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Seleccione un motivo para el rechazo. Esto se guardará como referencia interna.
+              Seleccione un motivo para el rechazo. Esto moverá el pago a la sección de "Rechazados".
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
-            <Select onValueChange={(value) => setSelectedRejectionReason(value)}>
+            <Select onValueChange={(value: PaymentStatus) => setSelectedRejectionReason(value)}>
                 <SelectTrigger>
                     <SelectValue placeholder="Seleccione un motivo de rechazo" />
                 </SelectTrigger>
@@ -435,7 +406,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               setIsRejectionDialogOpen(false);
               setPaymentToModifyId(null);
               setSelectedRejectionReason(null);
-              setIsModifyingPublicPending(false);
             }}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmRejection} disabled={!selectedRejectionReason}>
               Confirmar Rechazo

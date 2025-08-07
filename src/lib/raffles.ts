@@ -1,5 +1,5 @@
 
-import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry } from '@/types';
+import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
 import { db } from '@/lib/firebase';
 import { 
@@ -18,7 +18,6 @@ import {
   deleteDoc,
   deleteField,
 } from 'firebase/firestore';
-import type { RawPendingPublicPayment } from '@/components/raffles/ManagePayments'; 
 
 // Mock data for tickets (pagos internos/ya procesados)
 let mockTickets: Ticket[] = [
@@ -111,46 +110,52 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
     return confirmedTickets.find(t => t.ticketNumber === ticketNumber);
 }
 
-export async function getPaymentsForRaffle(raffleId: string, status?: PaymentStatus): Promise<Payment[]> {
-  const raffleData = await getRaffleById(raffleId); 
-  
-  let payments: Payment[] = [];
-
-  if (status === 'confirmed' && raffleData?.paymentSummary.confirmed) {
-    for (const paymentId in raffleData.paymentSummary.confirmed) {
-      const pData = raffleData.paymentSummary.confirmed[paymentId];
-      payments.push({
+function mapPaymentData(paymentId: string, pData: any, status: PaymentStatus): Payment {
+    return {
         paymentId: paymentId,
-        ticketNumber: pData.ticketNumber || "N/A",
+        ticketNumber: pData.ticketNumbers ? pData.ticketNumbers.join(', ') : (pData.ticketNumber || "N/A"),
         ticketQuantity: pData.ticketQuantity || 1,
         amount: pData.amount || 0,
         paymentDate: pData.paymentDate instanceof Timestamp ? pData.paymentDate.toDate() : new Date(pData.paymentDate || Date.now()),
-        status: 'confirmed',
-        referenceNumber: pData.referenceNumber || "N/A",
+        status: status,
+        referenceNumber: pData.referenceNumber || pData.reference || "N/A",
         buyerName: pData.buyerName || "N/A",
         buyerId: pData.buyerId || "N/A",
         buyerPhoneNumber: pData.buyerPhoneNumber,
         buyerEmail: pData.buyerEmail,
-      });
+    };
+}
+
+export async function getPaymentsForRaffle(raffleId: string, status: PaymentStatus): Promise<Payment[]> {
+    const raffleData = await getRaffleById(raffleId);
+    if (!raffleData || !raffleData.paymentSummary) {
+        return [];
     }
-  } else {
-    payments = mockTickets
-      .filter(t => t.raffleId === raffleId && (status ? t.paymentStatus === status : true))
-      .map(t => ({
-          paymentId: t.paymentId || `payment-${t.id}`,
-          ticketNumber: t.ticketNumber, 
-          ticketQuantity: raffleData?.minTicketsPerPurchase || 1,
-          amount: (raffleData?.price || 0) * (raffleData?.minTicketsPerPurchase || 1),
-          paymentDate: t.purchaseDate,
-          status: t.paymentStatus,
-          referenceNumber: `REF-${t.ticketNumber}-${t.buyerId.slice(-4)}`,
-          buyerName: t.buyerName,
-          buyerId: t.buyerId,
-          buyerPhoneNumber: t.buyerPhoneNumber,
-          buyerEmail: t.buyerEmail,
-        }));
-  }
-  return payments;
+
+    const payments: Payment[] = [];
+    const paymentSummary: PaymentSummary = raffleData.paymentSummary;
+
+    if (status === 'rejected') {
+        // 'rejected' is a general category, we should aggregate all rejection-like statuses.
+        const rejectionStatuses: (keyof PaymentSummary)[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference'];
+        for (const s of rejectionStatuses) {
+            if (paymentSummary[s]) {
+                for (const paymentId in paymentSummary[s]) {
+                    payments.push(mapPaymentData(paymentId, paymentSummary[s][paymentId], s));
+                }
+            }
+        }
+    } else {
+        // Handle specific statuses like 'confirmed'
+        const statusMap = paymentSummary[status as keyof PaymentSummary];
+        if (statusMap) {
+            for (const paymentId in statusMap) {
+                payments.push(mapPaymentData(paymentId, statusMap[paymentId], status));
+            }
+        }
+    }
+
+    return payments.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
 }
 
 export async function getPendingPublicPayments(raffleId: string): Promise<RawPendingPublicPaymentEntry[]> {
@@ -168,8 +173,7 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
       ...(docSnap.data() as Omit<RawPendingPublicPaymentEntry, 'id'>)
     }));
     
-    // Filtramos los que ya han sido marcados como rechazados para no mostrarlos en la lista de pendientes.
-    return entries.filter(p => p.statusInterno !== 'rechazado');
+    return entries;
 
   } catch (error) {
     console.error(`Error fetching pending public payments for raffle ${raffleId}:`, error);
@@ -197,7 +201,6 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
     const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
     const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
     
-    // Usamos el ID del documento pendiente como clave en 'confirmed' para trazabilidad
     const confirmedPaymentId = pendingPaymentDocId; 
     const confirmedPaymentEntry = {
       buyerName: paymentData.buyerName,
@@ -206,7 +209,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       buyerEmail: paymentData.buyerEmail,
       amount: paymentData.amount,
       referenceNumber: paymentData.reference,
-      paymentDate: Timestamp.fromDate(new Date(paymentData.paymentDate)), 
+      paymentDate: paymentData.paymentDate,
       processedAt: serverTimestamp(), 
       ticketQuantity: numTicketsToAssign,
       ticketNumbers: assignedTicketNumbers, 
@@ -221,25 +224,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry
     });
     
-    // Eliminar el documento de la subcolección de pendientes una vez procesado.
     batch.delete(pendingPaymentDocRef);
-
-    // Opcional: Crear documentos individuales para cada ticket confirmado si se quiere para búsqueda pública
-    for (const ticketNum of assignedTicketNumbers) {
-        const ticketDocRef = doc(collection(db, "Rifas", raffleId, "Tickets")); 
-        batch.set(ticketDocRef, {
-            raffleId: raffleId,
-            ticketNumber: ticketNum,
-            buyerName: paymentData.buyerName,
-            buyerId: paymentData.buyerId,
-            purchaseDate: Timestamp.fromDate(new Date(paymentData.paymentDate)),
-            paymentStatus: 'confirmed',
-            paymentId: confirmedPaymentId, 
-            buyerPhoneNumber: paymentData.buyerPhoneNumber,
-            buyerEmail: paymentData.buyerEmail,
-            assignedAt: serverTimestamp(),
-        });
-    }
 
     await batch.commit();
 
@@ -249,19 +234,49 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
   }
 }
 
-export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: string): Promise<void> {
-  const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
-  try {
-    await updateDoc(pendingPaymentDocRef, {
-      statusInterno: "rechazado",
-      motivoRechazo: reason,
-      rechazadoAt: serverTimestamp()
-    });
-  } catch (error) {
-    console.error("Error rejecting pending payment:", error);
-    throw error;
-  }
+export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: PaymentStatus): Promise<void> {
+    const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
+    const raffleDocRef = doc(db, "Rifas", raffleId);
+
+    const batch = writeBatch(db);
+    try {
+        const pendingSnap = await getDoc(pendingPaymentDocRef);
+        if (!pendingSnap.exists()) {
+            throw new Error(`Pending payment document ${pendingPaymentDocId} not found.`);
+        }
+        const pendingData = pendingSnap.data() as RawPendingPublicPaymentEntry;
+
+        const rejectionId = pendingPaymentDocId; // Use the same ID for traceability
+        const rejectionEntry = {
+            ...pendingData,
+            amount: pendingData.amount,
+            reference: pendingData.reference,
+            rejectionReason: reason,
+            status: reason,
+            rejectedAt: serverTimestamp()
+        };
+        
+        // Add to the correct rejection map in paymentSummary
+        const rejectionStatusKey: keyof PaymentSummary = reason as keyof PaymentSummary;
+        if (!['late', 'invalid_date', 'invalid_amount', 'null_reference', 'rejected'].includes(rejectionStatusKey)) {
+            throw new Error(`Invalid rejection reason/status: ${reason}`);
+        }
+
+        batch.update(raffleDocRef, {
+            [`paymentSummary.${rejectionStatusKey}.${rejectionId}`]: rejectionEntry
+        });
+
+        // Delete from the pending subcollection
+        batch.delete(pendingPaymentDocRef);
+
+        await batch.commit();
+
+    } catch (error) {
+        console.error("Error rejecting pending payment:", error);
+        throw error;
+    }
 }
+
 
 export async function updateInternalPaymentStatus(
     raffleId: string, 
@@ -276,7 +291,7 @@ export async function updateInternalPaymentStatus(
             throw new Error(`Raffle ${raffleId} not found.`);
         }
         const paymentSummary = raffleSnap.data().paymentSummary || {};
-        const paymentData = paymentSummary[currentStatus]?.[paymentId];
+        const paymentData = paymentSummary[currentStatus as keyof PaymentSummary]?.[paymentId];
 
         if (!paymentData) {
             throw new Error(`Payment ${paymentId} with status ${currentStatus} not found in raffle ${raffleId}.`);
@@ -284,7 +299,7 @@ export async function updateInternalPaymentStatus(
         
         const updates: { [key: string]: any } = {
             [`paymentSummary.${currentStatus}.${paymentId}`]: deleteField(),
-            [`paymentSummary.${newStatus}.${paymentId}`]: { ...paymentData, movedAt: serverTimestamp() }
+            [`paymentSummary.${newStatus}.${paymentId}`]: { ...paymentData, status: newStatus, movedAt: serverTimestamp() }
         };
 
         await updateDoc(raffleDocRef, updates);
