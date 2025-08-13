@@ -26,7 +26,7 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       <section className="text-center">
-        <h1 className="text-3xl sm:text-4xl font-bold text-primary break-words">Bienvenido, {user.email}!</h1>
+        <h1 className="text-3xl sm:text-4xl font-bold text-primary break-words">Bienvenido, {user.name || user.email}!</h1>
         <p className="text-muted-foreground mt-2 text-base sm:text-lg">Seleccione una opción para comenzar a administrar sus rifas.</p>
       </section>
 

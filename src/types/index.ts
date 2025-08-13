@@ -7,7 +7,7 @@ import type { Timestamp } from 'firebase/firestore';
 export interface User {
   id: string;
   email: string;
-  // Add other user-related fields if necessary
+  name?: string;
 }
 
 export interface Prize {

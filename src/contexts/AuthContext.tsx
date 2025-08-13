@@ -33,10 +33,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const router = useRouter();
   const auth = getAuth(app); 
 
+  const fetchUserAppData = async (firebaseUser: FirebaseUser) => {
+    const q = query(collection(db, "Usuarios"), where("userID", "==", firebaseUser.uid));
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+      const userDoc = querySnapshot.docs[0].data();
+      return {
+        id: firebaseUser.uid,
+        email: firebaseUser.email!,
+        name: userDoc.Nombre || firebaseUser.email!
+      };
+    }
+    return { id: firebaseUser.uid, email: firebaseUser.email! };
+  };
+
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        setUser({ id: firebaseUser.uid, email: firebaseUser.email as string });
+        const userData = await fetchUserAppData(firebaseUser);
+        setUser(userData);
       } else {
         setUser(null);
       }
@@ -64,6 +79,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       if (userCredential.user) {
         const authUserUid = userCredential.user.uid;
         console.log('[AuthContext] Authenticated user UID:', authUserUid);
+
+        // Fetch user data including name
+        const userData = await fetchUserAppData(userCredential.user);
+        setUser(userData);
 
         const usersCollectionRef = collection(db, 'Usuarios');
         const q = query(usersCollectionRef, where("userID", "==", authUserUid));
@@ -116,7 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             console.log(`[AuthContext] Document for user ${authUserUid} (New ID: ${userDocId}) does not exist. Creating new document with initial "Ultimo Ingreso" map entry.`);
             transaction.set(userDocRef, {
                 userID: authUserUid,
-                Nombre: "Usuario (Actualizar Nombre)", // Puedes poner un valor por defecto o manejar esto de otra forma
+                Nombre: email, // Default name to email
                 "Ultimo Ingreso": {
                     "id_1": serverTimestamp() 
                 }
@@ -171,4 +190,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
