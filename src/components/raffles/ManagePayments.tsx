@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
-import type { RawPendingPublicPaymentEntry, Payment } from '@/types';
+import type { RawPendingPublicPaymentEntry, Payment, User } from '@/types';
 import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus, getPaymentsForRaffle } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,11 +13,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface ManagePaymentsProps {
   raffleId: string;
@@ -65,6 +66,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [selectedRejectionSubFilter, setSelectedRejectionSubFilter] = useState<PaymentStatus | 'all'>('all');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const { user: adminUser } = useAuth(); // Get admin user info
 
   const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
   const [paymentToModifyId, setPaymentToModifyId] = useState<string | null>(null); // This is the Document ID from the subcollection
@@ -159,10 +161,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   };
 
   const handleConfirmPayment = async () => {
-    if (!paymentToConfirm) return;
+    if (!paymentToConfirm || !adminUser) {
+        toast({ title: "Error", description: "No se pudo obtener la información del pago o del administrador.", variant: "destructive" });
+        return;
+    }
 
     try {
-      await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm);
+      await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
       fetchPaymentsData(selectedMainFilter);
     } catch(error) {
@@ -294,7 +299,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <TableHead className="text-center"><DollarSign className="h-4 w-4 inline mr-1"/>Monto</TableHead>
               <TableHead className="text-center"><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
               <TableHead className="text-center"><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
-              <TableHead className="text-center"><User className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
+              <TableHead className="text-center"><UserIcon className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
               <TableHead className="text-center">Estado Actual</TableHead>
               <TableHead className="text-center">Acciones</TableHead>
             </TableRow>

@@ -1,5 +1,5 @@
 
-import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary } from '@/types';
+import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary, User } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
 import { db } from '@/lib/firebase';
 import { 
@@ -153,7 +153,7 @@ export async function getPaymentsForRaffle(raffleId: string, status: PaymentStat
         for (const s of rejectionStatuses) {
             if (paymentSummary[s]) {
                 for (const paymentId in paymentSummary[s]) {
-                    payments.push(mapPaymentData(paymentId, paymentSummary[s][paymentId], s));
+                    payments.push(mapPaymentData(paymentId, paymentSummary[s][paymentId], s as PaymentStatus));
                 }
             }
         }
@@ -193,7 +193,7 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
   }
 }
 
-export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry): Promise<void> {
+export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry, adminUser: User): Promise<void> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
 
@@ -227,6 +227,11 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       ticketNumbers: assignedTicketNumbers, 
       originalPendingId: pendingPaymentDocId, 
       paymentMethod: paymentData.paymentMethod,
+      confirmedBy: {
+        uid: adminUser.id,
+        name: adminUser.name || adminUser.email,
+        email: adminUser.email,
+      },
     };
 
     batch.update(raffleDocRef, {
@@ -269,7 +274,7 @@ export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId
         };
         
         // Add to the correct rejection map in paymentSummary
-        const rejectionStatusKey: keyof PaymentSummary = reason as keyof PaymentSummary;
+        const rejectionStatusKey: keyof Omit<PaymentSummary, 'confirmed'> = reason as keyof Omit<PaymentSummary, 'confirmed'>;
         if (!['late', 'invalid_date', 'invalid_amount', 'null_reference', 'rejected'].includes(rejectionStatusKey)) {
             throw new Error(`Invalid rejection reason/status: ${reason}`);
         }
