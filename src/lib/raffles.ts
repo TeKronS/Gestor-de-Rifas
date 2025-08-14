@@ -101,10 +101,14 @@ export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> 
     const confirmedTickets: Ticket[] = [];
     for (const paymentId in raffle.paymentSummary.confirmed) {
       const paymentDetails = raffle.paymentSummary.confirmed[paymentId];
+      // FIX: Use 'ticketNumbers' (plural) and join them.
+      const ticketNumbersArray = paymentDetails.ticketNumbers || [];
+      const ticketNumberString = ticketNumbersArray.join(', ');
+
       confirmedTickets.push({
         id: paymentDetails.ticketId || paymentId, 
         raffleId: raffleId,
-        ticketNumber: paymentDetails.ticketNumber,
+        ticketNumber: ticketNumberString,
         buyerName: paymentDetails.buyerName,
         buyerId: paymentDetails.buyerId,
         purchaseDate: paymentDetails.paymentDate instanceof Timestamp ? paymentDetails.paymentDate.toDate() : new Date(paymentDetails.paymentDate),
@@ -119,7 +123,7 @@ export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> 
 
 export async function getTicketByNumber(raffleId: string, ticketNumber: string): Promise<Ticket | undefined> {
     const confirmedTickets = await getTicketsByRaffleId(raffleId);
-    return confirmedTickets.find(t => t.ticketNumber === ticketNumber);
+    return confirmedTickets.find(t => t.ticketNumber.split(', ').includes(ticketNumber));
 }
 
 function mapPaymentData(paymentId: string, pData: any, status: PaymentStatus): Payment {
@@ -398,3 +402,6 @@ export async function updateWinner(winnerId: string, formData: WinnerFormData, a
         throw error;
     }
 }
+
+// Remove this export if it is defined in types/index.ts or services/payment.ts to avoid duplication
+export declare function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean>;
