@@ -80,9 +80,10 @@ export default function CreateRafflePage() {
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,
+          maxTicketsPerPurchase: data.maxTicketsPerPurchase, // Save the new field
           closeDate: data.closeDate || null,
           prizes: prizesForFirestore,
-          status: data.status, // Add status field here
+          status: data.status,
           createdAt: serverTimestamp(),
           ticketsSold: 0,
           availableTicketNumbers: shuffledTicketNumbers,

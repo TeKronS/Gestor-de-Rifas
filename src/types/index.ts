@@ -51,6 +51,7 @@ export interface Raffle {
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
+  maxTicketsPerPurchase: number; // Maximum tickets a person can buy
   closeDate?: Date | null; // Firestore will store null if undefined, Date if provided
   prizes: Prize[];
   status: 'open' | 'closed'; // Manual status for sales
@@ -87,6 +88,7 @@ export interface RaffleFormData {
   ticketQuantity: Raffle['ticketQuantity'];
   price: number;
   minTicketsPerPurchase: number;
+  maxTicketsPerPurchase: number;
   closeDate?: Date;
   status: 'open' | 'closed';
   prizes: PrizeFormData[];

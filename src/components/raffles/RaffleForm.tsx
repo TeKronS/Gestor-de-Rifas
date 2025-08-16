@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight, CheckSquare } from 'lucide-react';
 import type { RaffleFormData, PrizeFormData } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -38,9 +38,15 @@ const raffleFormSchema = z.object({
   minTicketsPerPurchase: z.coerce.number()
     .int({ message: 'La cantidad mínima de tickets por compra debe ser un número entero.' })
     .min(1, {message: 'La cantidad mínima de tickets por compra debe ser al menos 1.'}),
+  maxTicketsPerPurchase: z.coerce.number()
+    .int({ message: 'La cantidad máxima de tickets por compra debe ser un número entero.' })
+    .min(1, {message: 'La cantidad máxima de tickets por compra debe ser al menos 1.'}),
   closeDate: z.date().optional(),
   status: z.enum(['open', 'closed'], { required_error: 'Debe seleccionar un estado para la rifa.' }),
   prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
+}).refine(data => data.maxTicketsPerPurchase >= data.minTicketsPerPurchase, {
+  message: "El máximo de tickets no puede ser menor que el mínimo.",
+  path: ["maxTicketsPerPurchase"], // Path to the field that will display the error
 });
 
 
@@ -56,11 +62,12 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     resolver: zodResolver(raffleFormSchema),
     defaultValues: initialData || {
       title: '',
-      imageUrl: '', // Will be caught by validation if submitted empty
+      imageUrl: '',
       ticketQuantity: 999,
       price: 1, 
       minTicketsPerPurchase: 1,
-      status: 'open', // Default status for new raffles
+      maxTicketsPerPurchase: 100, // Default value for max tickets
+      status: 'open',
       prizes: [{ name: '', brand: '', model: '', serial: '' }],
     },
   });
@@ -71,10 +78,18 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
   });
 
   const handleFormSubmit = async (data: RaffleFormData) => {
-    if (data.minTicketsPerPurchase > data.ticketQuantity) {
-        form.setError("minTicketsPerPurchase", {
+    // This check is now handled by zod's refine method, but we can keep it for extra safety if needed.
+    if (data.minTicketsPerPurchase > data.maxTicketsPerPurchase) {
+        form.setError("maxTicketsPerPurchase", {
             type: "manual",
-            message: "La cantidad mínima por compra no puede ser mayor a la cantidad total de tickets."
+            message: "La cantidad máxima por compra no puede ser menor a la cantidad mínima."
+        });
+        return;
+    }
+    if (data.maxTicketsPerPurchase > data.ticketQuantity) {
+        form.setError("maxTicketsPerPurchase", {
+            type: "manual",
+            message: "La cantidad máxima por compra no puede ser mayor a la cantidad total de tickets."
         });
         return;
     }
@@ -172,22 +187,41 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
               />
             </div>
             
-            <FormField
-              control={form.control}
-              name="minTicketsPerPurchase"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Mínimo de Tickets por Compra *</FormLabel>
-                  <div className="relative">
-                    <ListChecks className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <FormControl>
-                      <Input type="number" placeholder="Ej: 1" {...field} className="pl-10" min="1"/>
-                    </FormControl>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="minTicketsPerPurchase"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Mínimo de Tickets por Compra *</FormLabel>
+                    <div className="relative">
+                      <ListChecks className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <FormControl>
+                        <Input type="number" placeholder="Ej: 1" {...field} className="pl-10" min="1"/>
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="maxTicketsPerPurchase"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Máximo de Tickets por Compra *</FormLabel>
+                    <div className="relative">
+                      <CheckSquare className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <FormControl>
+                        <Input type="number" placeholder="Ej: 100" {...field} className="pl-10" min="1"/>
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
