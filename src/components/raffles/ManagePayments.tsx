@@ -295,12 +295,12 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
               )}
             </CardContent>
-            <CardFooter className="flex flex-wrap gap-2 border-t pt-4 mt-auto">
+            <CardFooter className="flex flex-col gap-2 border-t pt-4 mt-auto">
               {!isBeingVerified && (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-auto py-2 flex items-center justify-center flex-grow basis-full"
+                  className="h-auto py-2 flex items-center justify-center w-full"
                   onClick={() => handleVerification(pending.id, true)}
                 >
                   <Lock className="mr-2 h-4 w-4" /> Revisar Pago
@@ -310,13 +310,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 flex-grow basis-full"
+                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
                   onClick={() => handleVerification(pending.id, false)}
                 >
                   <Unlock className="mr-2 h-4 w-4" /> Liberar
                 </Button>
               )}
-              <div className="flex w-full gap-2 flex-grow basis-full">
+              <div className="flex w-full gap-2">
                 <Button
                   size="sm"
                   variant="outline"
