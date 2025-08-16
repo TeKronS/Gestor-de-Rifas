@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 interface ManagePaymentsProps {
   raffleId: string;
@@ -80,30 +82,50 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const statusesToHideTicketNumber: (PaymentStatus | "public_pending")[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference', 'public_pending'];
 
-  const fetchPaymentsData = useCallback(async (filter: PaymentStatus | "public_pending") => {
+  const fetchProcessedPayments = useCallback(async (status: PaymentStatus) => {
     setIsLoading(true);
     setAllPayments([]);
-    setPublicPendingEntries([]);
     try {
-      if (filter === 'public_pending') {
-        const fetchedPublicPendings = await getPendingPublicPayments(raffleId);
-        setPublicPendingEntries(fetchedPublicPendings);
-      } else {
-        const fetchedPayments = await getPaymentsForRaffle(raffleId, filter as PaymentStatus);
+        const fetchedPayments = await getPaymentsForRaffle(raffleId, status);
         setAllPayments(fetchedPayments);
-      }
     } catch (error) {
-      console.error("Error fetching payments:", error);
+      console.error("Error fetching processed payments:", error);
       toast({ title: "Error", description: "No se pudieron cargar los pagos.", variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
   }, [raffleId, toast]);
 
+  // Effect to handle data fetching based on the selected main filter
   useEffect(() => {
-    fetchPaymentsData(selectedMainFilter);
-    setSelectedRejectionSubFilter('all'); // Reset sub-filter when main filter changes
-  }, [selectedMainFilter, fetchPaymentsData]);
+    let unsubscribe = () => {};
+    
+    if (selectedMainFilter === 'public_pending') {
+      setIsLoading(true);
+      const pendingPaymentsRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
+      const q = query(pendingPaymentsRef, orderBy("clientSubmittedAt", "asc"));
+      
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        const entries: RawPendingPublicPaymentEntry[] = snapshot.docs.map(docSnap => ({
+          id: docSnap.id,
+          ...(docSnap.data() as Omit<RawPendingPublicPaymentEntry, 'id'>)
+        }));
+        setPublicPendingEntries(entries);
+        setIsLoading(false);
+      }, (error) => {
+        console.error(`Error listening to pending public payments for raffle ${raffleId}:`, error);
+        toast({ title: "Error en Tiempo Real", description: "No se pudo conectar para recibir actualizaciones de pagos.", variant: "destructive" });
+        setIsLoading(false);
+      });
+
+    } else {
+      fetchProcessedPayments(selectedMainFilter as PaymentStatus);
+    }
+    
+    // Cleanup function to unsubscribe from the listener when the component unmounts or the filter changes
+    return () => unsubscribe();
+
+  }, [selectedMainFilter, raffleId, toast, fetchProcessedPayments]);
 
   // Effect to filter the displayed payments based on the sub-filter
   useEffect(() => {
@@ -122,7 +144,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       await updateInternalPaymentStatus(raffleId, paymentId, currentStatus, newStatus);
       toast({ title: "Éxito", description: `Estado del pago actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      fetchPaymentsData(selectedMainFilter); 
+      fetchProcessedPayments(selectedMainFilter as PaymentStatus); 
     } catch (error) {
       console.error("Error updating payment status:", error);
       toast({ title: "Error", description: "No se pudo actualizar el estado del pago.", variant: "destructive" });
@@ -144,7 +166,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
         await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
-      fetchPaymentsData(selectedMainFilter);
+      // Real-time listener will handle the UI update automatically
     } catch (error) {
        console.error("Error al rechazar pago:", error);
        toast({ title: "Error", description: "No se pudo procesar el rechazo del pago.", variant: "destructive" });
@@ -169,7 +191,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
       await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
-      fetchPaymentsData(selectedMainFilter);
+      // Real-time listener will handle the UI update automatically
     } catch(error) {
         console.error("Error al confirmar pago:", error);
         const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
@@ -208,7 +230,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const renderPublicPendingPayments = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos enviados...</p></div>;
-    if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">Los nuevos envíos aparecerán aquí.</p></div>;
+    if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">La lista se actualizará en tiempo real.</p></div>;
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -518,3 +540,5 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
+    
