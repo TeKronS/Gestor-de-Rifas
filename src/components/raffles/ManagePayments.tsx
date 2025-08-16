@@ -296,47 +296,47 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               )}
             </CardContent>
             <CardFooter className="flex flex-wrap gap-2 border-t pt-4 mt-auto">
-                {!isBeingVerified && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-auto py-2 flex items-center justify-center flex-grow min-w-[150px]"
-                        onClick={() => handleVerification(pending.id, true)}
-                    >
-                        <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                    </Button>
-                )}
-                {isVerifiedByCurrentUser && (
-                     <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 flex-grow min-w-[150px]"
-                        onClick={() => handleVerification(pending.id, false)}
-                    >
-                        <Unlock className="mr-2 h-4 w-4" /> Liberar
-                    </Button>
-                )}
-                <div className="flex w-full gap-2 flex-grow min-w-[180px]">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                        <span className="whitespace-normal leading-tight">Rechazar</span>
-                    </Button>
-                    <Button
-                        size="sm"
-                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                        onClick={() => openConfirmDialog(pending)}
-                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                        <span className="whitespace-normal leading-tight">Confirmar</span>
-                    </Button>
-                </div>
+              {!isBeingVerified && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto py-2 flex items-center justify-center flex-grow basis-full"
+                  onClick={() => handleVerification(pending.id, true)}
+                >
+                  <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                </Button>
+              )}
+              {isVerifiedByCurrentUser && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 flex-grow basis-full"
+                  onClick={() => handleVerification(pending.id, false)}
+                >
+                  <Unlock className="mr-2 h-4 w-4" /> Liberar
+                </Button>
+              )}
+              <div className="flex w-full gap-2 flex-grow basis-full">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                  onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Rechazar</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                  onClick={() => openConfirmDialog(pending)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Confirmar</span>
+                </Button>
+              </div>
             </CardFooter>
           </Card>
         )})}
@@ -585,11 +585,3 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
-
-    
-
-    
-
-    
-
-
