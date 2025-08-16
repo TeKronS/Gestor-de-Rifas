@@ -295,12 +295,12 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
               )}
             </CardContent>
-            <CardFooter className="flex flex-col sm:flex-row justify-end gap-2 border-t pt-4 mt-auto">
+            <CardFooter className="flex flex-col gap-2 border-t pt-4 mt-auto">
                 {!isBeingVerified && (
                     <Button
                         size="sm"
                         variant="outline"
-                        className="w-full sm:w-auto flex-1 h-auto py-2 flex items-center justify-center"
+                        className="w-full h-auto py-2 flex items-center justify-center"
                         onClick={() => handleVerification(pending.id, true)}
                     >
                         <Lock className="mr-2 h-4 w-4" /> Revisar Pago
@@ -310,31 +310,33 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                      <Button
                         size="sm"
                         variant="outline"
-                        className="w-full sm:w-auto flex-1 h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700"
+                        className="w-full h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700"
                         onClick={() => handleVerification(pending.id, false)}
                     >
                         <Unlock className="mr-2 h-4 w-4" /> Liberar
                     </Button>
                 )}
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full sm:w-auto flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                    onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                >
-                    <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Rechazar</span>
-                </Button>
-                <Button
-                    size="sm"
-                    className="w-full sm:w-auto flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                    onClick={() => openConfirmDialog(pending)}
-                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                >
-                    <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Confirmar</span>
-                </Button>
+                <div className="flex w-full gap-2">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                    >
+                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Rechazar</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                        onClick={() => openConfirmDialog(pending)}
+                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                    >
+                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Confirmar</span>
+                    </Button>
+                </div>
             </CardFooter>
           </Card>
         )})}
@@ -583,6 +585,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
+    
 
     
 
