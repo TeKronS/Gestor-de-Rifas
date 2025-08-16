@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
-import type { RawPendingPublicPaymentEntry, Payment, User } from '@/types';
+import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo } from '@/types';
 import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, updateInternalPaymentStatus } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -295,7 +295,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
               )}
             </CardContent>
-            <CardFooter className="flex flex-col gap-2 border-t pt-4 mt-auto">
+            <CardFooter className="flex flex-col sm:flex-row gap-2 border-t pt-4 mt-auto">
                 {!isBeingVerified && (
                     <Button
                         size="sm"
