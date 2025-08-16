@@ -269,28 +269,28 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-grow space-y-2 text-sm">
-                <div className="flex flex-wrap items-center gap-x-2">
+                 <div className="flex flex-wrap items-center gap-x-2">
                   <div className="flex items-center">
                     <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
                     <span>Tickets Solicitados:</span>
                   </div>
                   <span className="font-semibold">{pending.ticketQuantity}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                 <div className="flex flex-wrap items-center gap-x-2">
                   <div className="flex items-center">
                     <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
                     <span>Monto Reportado:</span>
                   </div>
                   <span className="font-semibold">{pending.amount.toFixed(2)} Bs.</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                 <div className="flex flex-wrap items-center gap-x-2">
                   <div className="flex items-center">
                     <ListChecks className="mr-2 h-4 w-4 text-muted-foreground" />
                     <span>Método:</span>
                   </div>
                   <span className="font-semibold">{pending.paymentMethod}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                 <div className="flex flex-wrap items-center gap-x-2">
                    <div className="flex items-center">
                     <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
                     <span>Fecha Pago:</span>
@@ -323,47 +323,51 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 )}
             </CardContent>
             <CardFooter className="flex flex-col gap-2 border-t pt-4 mt-auto">
-               {!isBeingVerified && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-auto py-2 flex items-center justify-center w-full"
-                  onClick={() => handleVerification(pending.id, true)}
-                >
-                  <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                </Button>
-              )}
-              {isVerifiedByCurrentUser && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
-                  onClick={() => handleVerification(pending.id, false)}
-                >
-                  <Unlock className="mr-2 h-4 w-4" /> Liberar
-                </Button>
-              )}
-                <div className="flex flex-row gap-2 w-full">
-                    <Button
+              {/* Contenedor del Botón de Revisión/Liberación */}
+              <div className="w-full">
+                {!isBeingVerified && (
+                  <Button
                     size="sm"
                     variant="outline"
-                    className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                    onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                    <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Rechazar</span>
-                    </Button>
-                    <Button
+                    className="h-auto py-2 flex items-center justify-center w-full"
+                    onClick={() => handleVerification(pending.id, true)}
+                  >
+                    <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                  </Button>
+                )}
+                {isVerifiedByCurrentUser && (
+                  <Button
                     size="sm"
-                    className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                    onClick={() => openConfirmDialog(pending)}
-                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                    <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Confirmar</span>
-                    </Button>
-                </div>
+                    variant="outline"
+                    className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
+                    onClick={() => handleVerification(pending.id, false)}
+                  >
+                    <Unlock className="mr-2 h-4 w-4" /> Liberar
+                  </Button>
+                )}
+              </div>
+              {/* Contenedor para los botones de Acción (Rechazar/Confirmar) */}
+              <div className="flex w-full gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                  onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Rechazar</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                  onClick={() => openConfirmDialog(pending)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Confirmar</span>
+                </Button>
+              </div>
             </CardFooter>
           </Card>
         )})}
