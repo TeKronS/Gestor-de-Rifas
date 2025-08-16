@@ -19,6 +19,11 @@ export interface Prize {
   raffleId?: string; 
 }
 
+export interface VerificationInfo {
+  adminId: string;
+  adminName: string;
+}
+
 // Interfaz para un documento de pago pendiente en la subcolección
 export interface RawPendingPublicPaymentEntry {
   id: string; // El ID del documento en la subcolección
@@ -33,9 +38,7 @@ export interface RawPendingPublicPaymentEntry {
   ticketQuantity: number;
   clientSubmittedAt: Timestamp | Date; // Firestore Timestamp
   raffleTitle?: string; // Opcional, si se guarda
-  statusInterno?: 'rechazado' | 'confirmado_y_movido'; // Para control interno del admin
-  motivoRechazo?: string;
-  rechazadoAt?: Timestamp | Date;
+  beingVerifiedBy?: VerificationInfo | null; // Nuevo campo
 }
 
 
@@ -117,3 +120,5 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
+
+    

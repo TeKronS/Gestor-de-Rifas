@@ -1,5 +1,5 @@
 
-import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary, User } from '@/types';
+import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary, User, VerificationInfo } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
 import { db } from '@/lib/firebase';
 import { 
@@ -197,6 +197,18 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
   }
 }
 
+export async function setPendingPaymentVerificationStatus(raffleId: string, pendingPaymentDocId: string, verificationInfo: VerificationInfo | null): Promise<void> {
+    const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
+    try {
+        await updateDoc(pendingPaymentDocRef, {
+            beingVerifiedBy: verificationInfo, // This will be the object or null
+        });
+    } catch (error) {
+        console.error(`Error setting verification status for payment ${pendingPaymentDocId}:`, error);
+        throw error;
+    }
+}
+
 export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry, adminUser: User): Promise<void> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
@@ -255,7 +267,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
   }
 }
 
-export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: PaymentStatus): Promise<void> {
+export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId: string, reason: PaymentStatus, adminUser: User): Promise<void> {
     const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
     const raffleDocRef = doc(db, "Rifas", raffleId);
 
@@ -274,7 +286,12 @@ export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId
             reference: pendingData.reference,
             rejectionReason: reason,
             status: reason,
-            rejectedAt: serverTimestamp()
+            rejectedAt: serverTimestamp(),
+            rejectedBy: { // Add auditoria info
+                uid: adminUser.id,
+                name: adminUser.name || adminUser.email,
+                email: adminUser.email,
+            },
         };
         
         // Add to the correct rejection map in paymentSummary
@@ -405,3 +422,6 @@ export async function updateWinner(winnerId: string, formData: WinnerFormData, a
 
 // Remove this export if it is defined in types/index.ts or services/payment.ts to avoid duplication
 export declare function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean>;
+
+
+    

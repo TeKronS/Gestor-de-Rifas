@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
 import type { RawPendingPublicPaymentEntry, Payment, User } from '@/types';
-import { getPendingPublicPayments, processPendingPayment, rejectPendingPayment, updateInternalPaymentStatus, getPaymentsForRaffle } from '@/lib/raffles';
+import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, updateInternalPaymentStatus } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
@@ -158,13 +158,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   };
 
   const handleConfirmRejection = async () => {
-    if (!paymentToModifyId || !selectedRejectionReason) {
-      toast({ title: "Error", description: "ID de pago o motivo de rechazo no seleccionado.", variant: "destructive" });
+    if (!paymentToModifyId || !selectedRejectionReason || !adminUser) {
+      toast({ title: "Error", description: "Falta información para rechazar el pago.", variant: "destructive" });
       return;
     }
 
     try {
-        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason);
+        await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason, adminUser);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
       // Real-time listener will handle the UI update automatically
     } catch (error) {
@@ -228,14 +228,29 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
   };
 
+  const handleVerification = async (pendingPaymentId: string, lock: boolean) => {
+    if (!adminUser) return;
+    try {
+        await setPendingPaymentVerificationStatus(raffleId, pendingPaymentId, lock ? { adminId: adminUser.id, adminName: adminUser.name || adminUser.email } : null);
+    } catch (error) {
+        console.error("Error updating verification status:", error);
+        toast({ title: "Error", description: "No se pudo cambiar el estado de revisión.", variant: "destructive" });
+    }
+  };
+
   const renderPublicPendingPayments = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos enviados...</p></div>;
     if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">La lista se actualizará en tiempo real.</p></div>;
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {publicPendingEntries.map((pending) => (
-          <Card key={pending.id} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
+        {publicPendingEntries.map((pending) => {
+          const isBeingVerified = !!pending.beingVerifiedBy;
+          const isVerifiedByCurrentUser = isBeingVerified && pending.beingVerifiedBy?.adminId === adminUser?.id;
+          const cardBorderColor = isVerifiedByCurrentUser ? 'border-accent' : isBeingVerified ? 'border-orange-400' : 'border-border';
+
+          return (
+          <Card key={pending.id} className={cn("flex flex-col shadow-md hover:shadow-lg transition-all border-2", cardBorderColor)}>
             <CardHeader>
               <div className="flex justify-between items-start">
                 <CardTitle className="text-lg break-all">
@@ -272,29 +287,57 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </div>
               {pending.buyerPhoneNumber && <div className="flex items-center text-sm"><Phone className="mr-2 h-4 w-4 text-muted-foreground" />Tel: <span className="font-semibold ml-1">{pending.buyerPhoneNumber}</span></div>}
               {pending.buyerEmail && <div className="flex items-center text-sm"><Mail className="mr-2 h-4 w-4 text-muted-foreground" />Email: <span className="font-semibold ml-1 break-all">{pending.buyerEmail}</span></div>}
-
+              
+              {isBeingVerified && (
+                  <div className={cn("mt-3 p-2 rounded-md text-xs font-medium flex items-center justify-center", isVerifiedByCurrentUser ? "bg-accent/20 text-accent-foreground" : "bg-orange-100 text-orange-800")}>
+                      <Lock className="mr-2 h-3 w-3" />
+                      {isVerifiedByCurrentUser ? "Siendo revisado por ti" : `En revisión por ${pending.beingVerifiedBy?.adminName || 'otro admin'}`}
+                  </div>
+              )}
             </CardContent>
             <CardFooter className="flex flex-col sm:flex-row justify-end gap-2 border-t pt-4 mt-auto">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full sm:w-auto flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                onClick={() => openRejectionDialogForPublicPending(pending.id)}
-              >
-                <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span className="whitespace-normal leading-tight">Rechazar</span>
-              </Button>
-              <Button
-                size="sm"
-                className="w-full sm:w-auto flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                onClick={() => openConfirmDialog(pending)}
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span className="whitespace-normal leading-tight">Confirmar</span>
-              </Button>
+                {!isBeingVerified && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full sm:w-auto flex-1 h-auto py-2 flex items-center justify-center"
+                        onClick={() => handleVerification(pending.id, true)}
+                    >
+                        <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                    </Button>
+                )}
+                {isVerifiedByCurrentUser && (
+                     <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full sm:w-auto flex-1 h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700"
+                        onClick={() => handleVerification(pending.id, false)}
+                    >
+                        <Unlock className="mr-2 h-4 w-4" /> Liberar
+                    </Button>
+                )}
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full sm:w-auto flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                    onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                    <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                    <span className="whitespace-normal leading-tight">Rechazar</span>
+                </Button>
+                <Button
+                    size="sm"
+                    className="w-full sm:w-auto flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                    onClick={() => openConfirmDialog(pending)}
+                    disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                    <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                    <span className="whitespace-normal leading-tight">Confirmar</span>
+                </Button>
             </CardFooter>
           </Card>
-        ))}
+        )})}
       </div>
     );
   };
@@ -540,5 +583,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     </Card>
   );
 }
+
+    
 
     
