@@ -90,7 +90,7 @@ export default function ManageWinnersPage() {
                       </div>
                       <div className="flex items-center">
                         <CalendarIcon className="mr-2 h-4 w-4 text-accent" />
-                        Fecha Premiación: {winner.awardDate ? format(new Date(winner.awardDate), "PPP", { locale: es }) : 'N/A'}
+                        Fecha Premiación: {winner.awardDate && new Date(winner.awardDate).getTime() ? format(new Date(winner.awardDate), "PPP", { locale: es }) : 'N/A'}
                       </div>
                       <p className="text-xs text-muted-foreground pt-1">ID Ganador: {winner.id}</p>
                     </CardContent>
@@ -112,4 +112,3 @@ export default function ManageWinnersPage() {
     </ProtectedRoute>
   );
 }
-
