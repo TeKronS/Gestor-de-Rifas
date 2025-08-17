@@ -99,7 +99,7 @@ export default function CreateRafflePage() {
       
       toast({
         title: "Rifa Creada Exitosamente",
-        description: `La rifa "${data.title}" ha sido creada con ID: ${newRaffleId}. Se generaron ${data.ticketQuantity} números de ticket.`,
+        description: `La rifa "${data.title}" ha sido creada. Se generaron ${data.ticketQuantity} números de ticket.`,
         variant: "default",
       });
       router.push('/manage-raffles');

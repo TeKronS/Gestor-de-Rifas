@@ -347,7 +347,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 )}
               </div>
               {/* Contenedor para los botones de Acción (Rechazar/Confirmar) */}
-              <div className="flex w-full gap-2">
+              <div className="flex flex-col gap-2 w-full">
                 <Button
                   size="sm"
                   variant="outline"

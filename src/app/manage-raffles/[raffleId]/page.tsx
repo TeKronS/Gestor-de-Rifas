@@ -135,7 +135,7 @@ export default function RaffleDetailsPage() {
               <div className="flex-1">
                 <CardTitle className="text-3xl font-bold text-primary">{raffle.title}</CardTitle>
                 <CardDescription className="mt-1 text-md">
-                  ID de Rifa: {raffle.id}
+                   Gestiona los detalles de la rifa, pagos y premios.
                 </CardDescription>
               </div>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">

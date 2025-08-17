@@ -54,8 +54,7 @@ export default function ManageRafflesPage() {
     
     if (searchTerm) {
       currentRaffles = currentRaffles.filter(r => 
-        r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.id.toLowerCase().includes(searchTerm.toLowerCase()) 
+        r.title.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
@@ -126,7 +125,7 @@ export default function ManageRafflesPage() {
             <div className="relative flex-grow">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input 
-                placeholder="Buscar rifas por título o ID..."
+                placeholder="Buscar rifas por título..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
