@@ -17,15 +17,8 @@ import {
   addDoc, 
   deleteDoc,
   deleteField,
+  runTransaction,
 } from 'firebase/firestore';
-
-// Mock data for tickets (pagos internos/ya procesados)
-let mockTickets: Ticket[] = [
-    { id: 'ticket1', raffleId: 'raffle1', ticketNumber: '001', buyerName: 'Ana Pérez', buyerId: 'V-12345678', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket1', buyerPhoneNumber: '0412-1112233', buyerEmail: 'ana.perez@example.com' },
-    { id: 'ticket3', raffleId: 'raffle2', ticketNumber: '0001', buyerName: 'Carlos Rodríguez', buyerId: 'E-10101010', purchaseDate: new Date(), paymentStatus: 'confirmed', paymentId: 'pay-ticket3', buyerPhoneNumber: '0424-7778899', buyerEmail: 'carlos.rodriguez@example.com' },
-    { id: 'ticket-late1-raffle1', raffleId: 'raffle1', ticketNumber: '102', buyerName: 'Tardío Rifa Uno', buyerId: 'V-22222222', purchaseDate: new Date(new Date().setDate(new Date().getDate() - 4)), paymentStatus: 'late', paymentId: 'pay-late1-raffle1', buyerPhoneNumber: '0416-2345678', buyerEmail: 'tardio.raffle1@example.com' },
-];
-
 
 export async function getRaffles(): Promise<Raffle[]> {
   try {
@@ -318,34 +311,59 @@ export async function rejectPendingPayment(raffleId: string, pendingPaymentDocId
 }
 
 
-export async function updateInternalPaymentStatus(
-    raffleId: string, 
-    paymentId: string, 
-    currentStatus: PaymentStatus, 
-    newStatus: PaymentStatus
-): Promise<void> {
+export async function revertConfirmedPayment(raffleId: string, paymentId: string, adminUser: User): Promise<void> {
     const raffleDocRef = doc(db, "Rifas", raffleId);
+
     try {
-        const raffleSnap = await getDoc(raffleDocRef);
-        if (!raffleSnap.exists()) {
-            throw new Error(`Raffle ${raffleId} not found.`);
-        }
-        const paymentSummary = raffleSnap.data().paymentSummary || {};
-        const paymentData = paymentSummary[currentStatus as keyof PaymentSummary]?.[paymentId];
+        await runTransaction(db, async (transaction) => {
+            const raffleSnap = await transaction.get(raffleDocRef);
+            if (!raffleSnap.exists()) {
+                throw new Error(`Raffle ${raffleId} not found.`);
+            }
 
-        if (!paymentData) {
-            throw new Error(`Payment ${paymentId} with status ${currentStatus} not found in raffle ${raffleId}.`);
-        }
-        
-        const updates: { [key: string]: any } = {
-            [`paymentSummary.${currentStatus}.${paymentId}`]: deleteField(),
-            [`paymentSummary.${newStatus}.${paymentId}`]: { ...paymentData, status: newStatus, movedAt: serverTimestamp() }
-        };
+            const raffleData = raffleSnap.data() as Raffle;
+            const paymentSummary = raffleData.paymentSummary || {};
+            const paymentToRevert = paymentSummary.confirmed?.[paymentId];
 
-        await updateDoc(raffleDocRef, updates);
+            if (!paymentToRevert) {
+                throw new Error(`Confirmed payment ${paymentId} not found in raffle ${raffleId}.`);
+            }
 
+            const ticketsToReturn = paymentToRevert.ticketNumbers || [];
+            const newTicketsSold = raffleData.ticketsSold - ticketsToReturn.length;
+
+            // Remove tickets from purchased and add them back to available
+            const newPurchasedTicketNumbers = raffleData.purchasedTicketNumbers.filter(
+                (ticket: string) => !ticketsToReturn.includes(ticket)
+            );
+            const newAvailableTicketNumbers = [
+                ...raffleData.availableTicketNumbers,
+                ...ticketsToReturn,
+            ];
+
+            // Create the new rejected entry
+            const rejectedEntry = {
+                ...paymentToRevert,
+                status: 'rejected',
+                revertedAt: serverTimestamp(),
+                revertedBy: {
+                    uid: adminUser.id,
+                    name: adminUser.name || adminUser.email,
+                    email: adminUser.email,
+                },
+            };
+
+            // Prepare the updates for the raffle document
+            transaction.update(raffleDocRef, {
+                ticketsSold: newTicketsSold < 0 ? 0 : newTicketsSold,
+                availableTicketNumbers: newAvailableTicketNumbers,
+                purchasedTicketNumbers: newPurchasedTicketNumbers,
+                [`paymentSummary.confirmed.${paymentId}`]: deleteField(),
+                [`paymentSummary.rejected.${paymentId}`]: rejectedEntry,
+            });
+        });
     } catch (error) {
-        console.error("Error updating internal payment status:", error);
+        console.error("Error reverting confirmed payment:", error);
         throw error;
     }
 }
@@ -421,9 +439,3 @@ export async function updateWinner(winnerId: string, formData: WinnerFormData, a
         throw error;
     }
 }
-
-// Remove this export if it is defined in types/index.ts or services/payment.ts to avoid duplication
-export declare function updateMockTicketPaymentStatus(paymentId: string, newStatus: PaymentStatus): Promise<boolean>;
-
-
-    

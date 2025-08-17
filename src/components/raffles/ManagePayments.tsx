@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
 import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo } from '@/types';
-import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, updateInternalPaymentStatus } from '@/lib/raffles';
+import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -152,17 +152,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setDisplayedPayments(currentPayments);
 
   }, [allPayments, selectedRejectionSubFilter, selectedMainFilter, confirmedSearchTerm]);
-
-  const handleInternalStatusChange = async (paymentId: string, currentStatus: PaymentStatus, newStatus: PaymentStatus) => {
-    try {
-      await updateInternalPaymentStatus(raffleId, paymentId, currentStatus, newStatus);
-      toast({ title: "Éxito", description: `Estado del pago actualizado a ${paymentStatusConfig[newStatus].label}.` });
-      fetchProcessedPayments(selectedMainFilter as PaymentStatus); 
-    } catch (error) {
-      console.error("Error updating payment status:", error);
-      toast({ title: "Error", description: "No se pudo actualizar el estado del pago.", variant: "destructive" });
-    }
-  };
   
   const openRejectionDialogForPublicPending = (pendingPaymentId: string) => {
     setPaymentToModifyId(pendingPaymentId);
@@ -220,9 +209,18 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     setIsUnconfirmDialogOpen(true);
   };
 
-  const handleConfirmUnconfirmation = () => {
-    if (paymentToUnconfirm) {
-      handleInternalStatusChange(paymentToUnconfirm.paymentId, 'confirmed', 'rejected');
+  const handleConfirmUnconfirmation = async () => {
+    if (paymentToUnconfirm && adminUser) {
+        try {
+            await revertConfirmedPayment(raffleId, paymentToUnconfirm.paymentId, adminUser);
+            toast({ title: "Éxito", description: `La confirmación del pago ha sido revertida.` });
+            // This will trigger a re-fetch because the component re-renders after state change
+            fetchProcessedPayments(selectedMainFilter as PaymentStatus); 
+        } catch (error) {
+            console.error("Error reverting payment:", error);
+            const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
+            toast({ title: "Error", description: `No se pudo revertir el pago. ${errorMessage}`, variant: "destructive" });
+        }
     }
     setIsUnconfirmDialogOpen(false);
     setPaymentToUnconfirm(null);
@@ -256,7 +254,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">La lista se actualizará en tiempo real.</p></div>;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {publicPendingEntries.map((pending) => {
           const isBeingVerified = !!pending.beingVerifiedBy;
           const isVerifiedByCurrentUser = isBeingVerified && pending.beingVerifiedBy?.adminId === adminUser?.id;
@@ -282,28 +280,28 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-grow space-y-2 text-sm">
-                <div className="flex flex-wrap items-center gap-x-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="flex items-center">
                         <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Tickets Solicitados:</span>
                     </div>
                     <span className="font-semibold">{pending.ticketQuantity}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="flex items-center">
                         <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Monto Reportado:</span>
                     </div>
                     <span className="font-semibold">{pending.amount.toFixed(2)} Bs.</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="flex items-center">
                         <ListChecks className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Método:</span>
                     </div>
                     <span className="font-semibold">{pending.paymentMethod}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="flex items-center">
                         <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Fecha Pago:</span>
@@ -311,7 +309,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     <span className="font-semibold">{pending.paymentDate}</span>
                 </div>
                 {pending.buyerPhoneNumber && (
-                    <div className="flex flex-wrap items-center gap-x-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
                         <div className="flex items-center">
                         <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Tel:</span>
@@ -320,7 +318,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     </div>
                 )}
                 {pending.buyerEmail && (
-                    <div className="flex flex-wrap items-center gap-x-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
                         <div className="flex items-center">
                         <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>Email:</span>
@@ -335,32 +333,28 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
                 )}
             </CardContent>
-            <CardFooter className="items-center p-6 flex flex-wrap gap-2 border-t pt-4 mt-auto">
-              {/* Contenedor del botón de revisión/liberación */}
-              <div className="w-full flex-grow flex-basis-full">
-                {!isBeingVerified && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-auto py-2 flex items-center justify-center w-full"
-                    onClick={() => handleVerification(pending.id, true)}
-                  >
-                    <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                  </Button>
-                )}
-                {isVerifiedByCurrentUser && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
-                    onClick={() => handleVerification(pending.id, false)}
-                  >
-                    <Unlock className="mr-2 h-4 w-4" /> Liberar
-                  </Button>
-                )}
-              </div>
-              {/* Contenedor de los botones de acción */}
-              <div className="flex flex-row gap-2 w-full flex-grow flex-basis-full">
+            <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
+              {!isBeingVerified && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto py-2 flex items-center justify-center w-full"
+                  onClick={() => handleVerification(pending.id, true)}
+                >
+                  <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                </Button>
+              )}
+              {isVerifiedByCurrentUser && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
+                  onClick={() => handleVerification(pending.id, false)}
+                >
+                  <Unlock className="mr-2 h-4 w-4" /> Liberar
+                </Button>
+              )}
+              <div className="flex flex-row gap-2 w-full">
                 <Button
                   size="sm"
                   variant="outline"
@@ -414,14 +408,14 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                             <TicketIcon className="mr-2 h-4 w-4" />
                             <span>Tickets: {(Array.isArray(payment.ticketNumbers) ? payment.ticketNumbers.join(', ') : 'N/A')}</span>
                         </div>
-                        <div className="flex flex-wrap items-baseline gap-x-2">
+                         <div className="flex flex-wrap items-baseline gap-x-2">
                             <div className="flex items-center shrink-0">
                                 <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
                                 <span>Monto:</span>
                             </div>
                             <span className="font-semibold">{payment.amount.toFixed(2)} Bs.</span>
                         </div>
-                        <div className="flex flex-wrap items-baseline gap-x-2">
+                         <div className="flex flex-wrap items-baseline gap-x-2">
                             <div className="flex items-center shrink-0">
                                 <Hash className="mr-2 h-4 w-4 text-muted-foreground" />
                                 <span>Referencia:</span>
@@ -494,7 +488,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               <TableHead className="text-center"><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
               <TableHead className="text-center"><UserIcon className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
               <TableHead className="text-center">Estado Actual</TableHead>
-              <TableHead className="text-center">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -525,38 +518,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     {paymentStatusConfig[payment.status]?.icon && React.createElement(paymentStatusConfig[payment.status].icon, { className: "h-3.5 w-3.5 mr-1.5" })}
                     {paymentStatusConfig[payment.status]?.label || payment.status}
                   </Badge>
-                </TableCell>
-                <TableCell className="text-center space-x-2">
-                  {payment.status === 'confirmed' ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs text-orange-600 hover:bg-orange-100 hover:text-orange-700 border-orange-500 hover:border-orange-600 md:w-[150px]"
-                      onClick={() => openUnconfirmDialog(payment)}
-                    >
-                      <Undo2 className="h-3 w-3 md:mr-1"/> <span className="hidden md:inline">Revertir</span>
-                    </Button>
-                  ) : (
-                    <>
-                      <Select
-                        onValueChange={(newStatus: PaymentStatus) => handleInternalStatusChange(payment.paymentId, payment.status, newStatus)}
-                        value={payment.status} 
-                      >
-                        <SelectTrigger className="h-8 w-auto md:w-[130px] text-xs">
-                          <SelectValue placeholder="Cambiar" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {rejectionReasonOptions 
-                            .filter(opt => opt.value !== payment.status)
-                            .map(opt => (
-                              <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                {opt.label}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </>
-                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -707,21 +668,20 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* AlertDialog para Revertir Confirmación (solo pagos internos) */}
+      {/* AlertDialog para Revertir Confirmación */}
       <AlertDialog open={isUnconfirmDialogOpen} onOpenChange={setIsUnconfirmDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Revertir Confirmación de Pago</AlertDialogTitle>
             <AlertDialogDescription>
-              ¿Está seguro de que desea revertir este pago a un estado de "Rechazado"? 
-              Los tickets asociados deberán ser manejados manualmente.
+              Esta acción moverá el pago a "Rechazados" y devolverá los tickets a la lista de disponibles. ¿Está seguro?
             </AlertDialogDescription>
           </AlertDialogHeader>
           {paymentToUnconfirm && (
             <div className="py-4 space-y-2">
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Referencia:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.referenceNumber || 'N/A'}</span></p>
               <p className="text-sm"><span className="font-semibold text-muted-foreground">Comprador:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.buyerName || 'N/A'}</span></p>
-              <p className="text-sm"><span className="font-semibold text-muted-foreground">Monto:</span> <span className="ml-2 p-1 bg-secondary rounded">{paymentToUnconfirm.amount.toFixed(2)} Bs.</span></p>
+              <p className="text-sm"><span className="font-semibold text-muted-foreground">Tickets:</span> <span className="ml-2 p-1 bg-secondary rounded">{(paymentToUnconfirm.ticketNumbers || []).join(', ')}</span></p>
             </div>
           )}
           <AlertDialogFooter>
