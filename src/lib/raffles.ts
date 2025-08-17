@@ -99,31 +99,33 @@ export async function getTicketsByRaffleId(raffleId: string): Promise<Ticket[]> 
     }
 
     const confirmedTickets: Ticket[] = [];
+    // Iterate over each confirmed payment
     for (const paymentId in raffle.paymentSummary.confirmed) {
       const paymentDetails = raffle.paymentSummary.confirmed[paymentId];
-      // FIX: Use 'ticketNumbers' (plural) and join them.
       const ticketNumbersArray = paymentDetails.ticketNumbers || [];
-      const ticketNumberString = ticketNumbersArray.join(', ');
-
-      confirmedTickets.push({
-        id: paymentDetails.ticketId || paymentId, 
-        raffleId: raffleId,
-        ticketNumber: ticketNumberString,
-        buyerName: paymentDetails.buyerName,
-        buyerId: paymentDetails.buyerId,
-        purchaseDate: paymentDetails.paymentDate instanceof Timestamp ? paymentDetails.paymentDate.toDate() : new Date(paymentDetails.paymentDate),
-        paymentStatus: 'confirmed',
-        paymentId: paymentId,
-        buyerPhoneNumber: paymentDetails.buyerPhoneNumber,
-        buyerEmail: paymentDetails.buyerEmail,
-      });
+      
+      // For each ticket number in the payment, create a separate Ticket object
+      for (const ticketNumber of ticketNumbersArray) {
+        confirmedTickets.push({
+          id: `${paymentId}-${ticketNumber}`, // Create a unique ID for the list key
+          raffleId: raffleId,
+          ticketNumber: ticketNumber, // Individual ticket number
+          buyerName: paymentDetails.buyerName,
+          buyerId: paymentDetails.buyerId,
+          purchaseDate: paymentDetails.paymentDate instanceof Timestamp ? paymentDetails.paymentDate.toDate() : new Date(paymentDetails.paymentDate),
+          paymentStatus: 'confirmed',
+          paymentId: paymentId,
+          buyerPhoneNumber: paymentDetails.buyerPhoneNumber,
+          buyerEmail: paymentDetails.buyerEmail,
+        });
+      }
     }
     return confirmedTickets;
 }
 
 export async function getTicketByNumber(raffleId: string, ticketNumber: string): Promise<Ticket | undefined> {
     const confirmedTickets = await getTicketsByRaffleId(raffleId);
-    return confirmedTickets.find(t => t.ticketNumber.split(', ').includes(ticketNumber));
+    return confirmedTickets.find(t => t.ticketNumber === ticketNumber);
 }
 
 function mapPaymentData(paymentId: string, pData: any, status: PaymentStatus): Payment {

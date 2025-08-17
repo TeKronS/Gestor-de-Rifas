@@ -33,8 +33,8 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     setIsLoadingAllTickets(true);
     try {
       const data = await getTicketsByRaffleId(raffleId);
-      const confirmedTickets = data.filter(ticket => ticket.paymentStatus === 'confirmed');
-      const sortedData = confirmedTickets.sort((a,b) => a.ticketNumber.localeCompare(b.ticketNumber, undefined, { numeric: true }));
+      // Now data is already a flat list of individual tickets
+      const sortedData = data.sort((a,b) => a.ticketNumber.localeCompare(b.ticketNumber, undefined, { numeric: true }));
       setAllConfirmedTickets(sortedData);
     } catch (error) {
       console.error("Error fetching confirmed tickets:", error);
@@ -53,6 +53,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     if (isLoadingAllTickets) return; 
 
     if (activeSearchQuery) {
+      // If a search is active, don't change the displayed tickets
       return;
     }
 
@@ -81,12 +82,10 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     setDisplayedTickets([]); 
     try {
       const ticket = await getTicketByNumber(raffleId, trimmedSearchTerm);
-      if(ticket && ticket.paymentStatus === 'confirmed') {
+      if(ticket) { // The function now only returns confirmed tickets
         setDisplayedTickets([ticket]);
       } else {
-        const message = ticket // Ticket found but not confirmed
-          ? `El ticket número ${trimmedSearchTerm} fue encontrado pero su pago no está confirmado.`
-          : `El ticket número ${trimmedSearchTerm} no fue encontrado o no está confirmado.`;
+        const message = `El ticket número ${trimmedSearchTerm} no fue encontrado o no está confirmado.`;
         toast({ title: "No Encontrado o No Confirmado", description: message, variant: "default" });
         setDisplayedTickets([]); 
       }
@@ -156,7 +155,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
         <p className="text-muted-foreground">Presione "{mainButtonText}" para ver los tickets.</p>
       </div>
     );
-  } else if (displayedTickets.length === 0) { 
+  } else if (allConfirmedTickets.length === 0) { 
      content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <TicketIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -225,4 +224,3 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     </Card>
   );
 }
-
