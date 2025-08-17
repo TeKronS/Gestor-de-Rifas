@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Eye, Ticket, CalendarDays, DollarSign, ArrowLeft, ListFilter, Search, AlertTriangle } from 'lucide-react';
-import { format, endOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { Input } from '@/components/ui/input';
@@ -23,7 +23,7 @@ export default function ManageRafflesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'closed'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'open' | 'closed'>('all');
 
   useEffect(() => {
     async function loadRaffles() {
@@ -46,10 +46,9 @@ export default function ManageRafflesPage() {
   useEffect(() => {
     let currentRaffles = [...raffles];
 
-    if (filterStatus === 'active') {
-      currentRaffles = currentRaffles.filter(r => !r.closeDate || endOfDay(new Date(r.closeDate)) >= new Date());
-    } else if (filterStatus === 'closed') {
-      currentRaffles = currentRaffles.filter(r => r.closeDate && endOfDay(new Date(r.closeDate)) < new Date());
+    // Filter by manual status ('open' or 'closed')
+    if (filterStatus !== 'all') {
+      currentRaffles = currentRaffles.filter(r => r.status === filterStatus);
     }
     
     if (searchTerm) {
@@ -133,13 +132,13 @@ export default function ManageRafflesPage() {
             </div>
             <div className="flex items-center gap-2">
               <ListFilter className="h-5 w-5 text-muted-foreground"/>
-              <Select value={filterStatus} onValueChange={(value: 'all' | 'active' | 'closed') => setFilterStatus(value)}>
+              <Select value={filterStatus} onValueChange={(value: 'all' | 'open' | 'closed') => setFilterStatus(value)}>
                 <SelectTrigger className="w-full md:w-[180px]">
                   <SelectValue placeholder="Filtrar por estado" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas</SelectItem>
-                  <SelectItem value="active">Activas</SelectItem>
+                  <SelectItem value="open">Abiertas</SelectItem>
                   <SelectItem value="closed">Cerradas</SelectItem>
                 </SelectContent>
               </Select>
@@ -163,14 +162,14 @@ export default function ManageRafflesPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredRaffles.map((raffle) => {
                 const progress = raffle.ticketQuantity > 0 ? (raffle.ticketsSold / raffle.ticketQuantity) * 100 : 0;
-                const isClosed = raffle.closeDate && endOfDay(new Date(raffle.closeDate)) < new Date();
+                const isOpen = raffle.status === 'open';
                 return (
                   <Card key={raffle.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
                     <CardHeader>
                       <div className="flex justify-between items-start">
                         <CardTitle className="text-xl font-semibold text-primary">{raffle.title}</CardTitle>
-                        <Badge variant={isClosed ? "destructive" : "default"} className="ml-2 whitespace-nowrap">
-                          {isClosed ? "Cerrada" : "Activa"}
+                        <Badge variant={isOpen ? "default" : "destructive"} className="ml-2 whitespace-nowrap">
+                          {isOpen ? "Abierta" : "Cerrada"}
                         </Badge>
                       </div>
                       <CardDescription>
@@ -192,7 +191,7 @@ export default function ManageRafflesPage() {
                       <div className="flex items-center text-sm text-muted-foreground">
                         <CalendarDays className="h-4 w-4 mr-2 text-accent" />
                         {raffle.closeDate 
-                          ? `Cierra el: ${format(new Date(raffle.closeDate), "PPP p", { locale: es })}`
+                          ? `Fecha Cierre (Opcional): ${format(new Date(raffle.closeDate), "PPP", { locale: es })}`
                           : "Duración: Hasta completar ventas"}
                       </div>
                     </CardContent>
