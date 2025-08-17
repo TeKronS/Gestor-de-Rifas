@@ -208,56 +208,57 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
   const raffleDocRef = doc(db, "Rifas", raffleId);
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
 
-  const batch = writeBatch(db);
-
   try {
-    const raffleSnap = await getDoc(raffleDocRef);
-    if (!raffleSnap.exists()) {
-      throw new Error(`Raffle ${raffleId} not found.`);
-    }
-    const raffleData = raffleSnap.data() as Raffle;
+    await runTransaction(db, async (transaction) => {
+      const raffleSnap = await transaction.get(raffleDocRef);
+      if (!raffleSnap.exists()) {
+        throw new Error(`Raffle ${raffleId} not found.`);
+      }
+      const raffleData = raffleSnap.data() as Raffle;
 
-    const numTicketsToAssign = paymentData.ticketQuantity;
-    if (raffleData.availableTicketNumbers.length < numTicketsToAssign) {
-      throw new Error("Not enough available tickets in the raffle.");
-    }
-    const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
-    const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
-    
-    const confirmedPaymentId = pendingPaymentDocId; 
-    const confirmedPaymentEntry = {
-      buyerName: paymentData.buyerName,
-      buyerId: paymentData.buyerId,
-      buyerPhoneNumber: paymentData.buyerPhoneNumber,
-      buyerEmail: paymentData.buyerEmail,
-      amount: paymentData.amount,
-      referenceNumber: paymentData.reference,
-      paymentDate: paymentData.paymentDate,
-      processedAt: serverTimestamp(), 
-      ticketQuantity: numTicketsToAssign,
-      ticketNumbers: assignedTicketNumbers, 
-      originalPendingId: pendingPaymentDocId, 
-      paymentMethod: paymentData.paymentMethod,
-      confirmedBy: {
-        uid: adminUser.id,
-        name: adminUser.name || adminUser.email,
-        email: adminUser.email,
-      },
-    };
+      const numTicketsToAssign = paymentData.ticketQuantity;
+      if (raffleData.availableTicketNumbers.length < numTicketsToAssign) {
+        // This throw will automatically roll back the transaction
+        throw new Error("Not enough available tickets in the raffle.");
+      }
+      
+      const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
+      const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
+      
+      const confirmedPaymentId = pendingPaymentDocId; 
+      const confirmedPaymentEntry = {
+        buyerName: paymentData.buyerName,
+        buyerId: paymentData.buyerId,
+        buyerPhoneNumber: paymentData.buyerPhoneNumber,
+        buyerEmail: paymentData.buyerEmail,
+        amount: paymentData.amount,
+        referenceNumber: paymentData.reference,
+        paymentDate: paymentData.paymentDate,
+        processedAt: serverTimestamp(), 
+        ticketQuantity: numTicketsToAssign,
+        ticketNumbers: assignedTicketNumbers, 
+        originalPendingId: pendingPaymentDocId, 
+        paymentMethod: paymentData.paymentMethod,
+        confirmedBy: {
+          uid: adminUser.id,
+          name: adminUser.name || adminUser.email,
+          email: adminUser.email,
+        },
+      };
 
-    batch.update(raffleDocRef, {
-      ticketsSold: raffleData.ticketsSold + numTicketsToAssign,
-      availableTicketNumbers: remainingAvailableTickets,
-      purchasedTicketNumbers: [...raffleData.purchasedTicketNumbers, ...assignedTicketNumbers],
-      [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry
+      // All updates are queued within the transaction
+      transaction.update(raffleDocRef, {
+        ticketsSold: raffleData.ticketsSold + numTicketsToAssign,
+        availableTicketNumbers: remainingAvailableTickets,
+        purchasedTicketNumbers: [...raffleData.purchasedTicketNumbers, ...assignedTicketNumbers],
+        [`paymentSummary.confirmed.${confirmedPaymentId}`]: confirmedPaymentEntry
+      });
+      
+      transaction.delete(pendingPaymentDocRef);
     });
-    
-    batch.delete(pendingPaymentDocRef);
-
-    await batch.commit();
-
   } catch (error) {
-    console.error("Error processing pending payment:", error);
+    console.error("Error processing pending payment within transaction:", error);
+    // Rethrow the error so the calling function in the component knows it failed
     throw error;
   }
 }
