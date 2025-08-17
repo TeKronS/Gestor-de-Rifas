@@ -322,50 +322,52 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
                 )}
             </CardContent>
-             <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
-                <div className="w-full">
-                    {!isBeingVerified && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-auto py-2 flex items-center justify-center w-full"
-                        onClick={() => handleVerification(pending.id, true)}
-                    >
-                        <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                    </Button>
-                    )}
-                    {isVerifiedByCurrentUser && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
-                        onClick={() => handleVerification(pending.id, false)}
-                    >
-                        <Unlock className="mr-2 h-4 w-4" /> Liberar
-                    </Button>
-                    )}
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2 w-full">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                        <span className="whitespace-normal leading-tight">Rechazar</span>
-                    </Button>
-                    <Button
-                        size="sm"
-                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                        onClick={() => openConfirmDialog(pending)}
-                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                    >
-                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                        <span className="whitespace-normal leading-tight">Confirmar</span>
-                    </Button>
-                </div>
+            <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
+              {/* Contenedor del botón de revisión/liberación */}
+              <div className="w-full">
+                {!isBeingVerified && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-auto py-2 flex items-center justify-center w-full"
+                    onClick={() => handleVerification(pending.id, true)}
+                  >
+                    <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                  </Button>
+                )}
+                {isVerifiedByCurrentUser && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
+                    onClick={() => handleVerification(pending.id, false)}
+                  >
+                    <Unlock className="mr-2 h-4 w-4" /> Liberar
+                  </Button>
+                )}
+              </div>
+              {/* Contenedor de los botones de acción */}
+              <div className="flex flex-col sm:flex-row gap-2 w-full">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                  onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Rechazar</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                  onClick={() => openConfirmDialog(pending)}
+                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                  <span className="whitespace-normal leading-tight">Confirmar</span>
+                </Button>
+              </div>
             </CardFooter>
           </Card>
         )})}
@@ -394,33 +396,43 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                             <TicketIcon className="mr-2 h-4 w-4" />
                             <span>Tickets: {payment.ticketNumber}</span>
                         </div>
-                        <div className="flex items-center">
-                            <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <span>Monto:</span>
-                            <span className="font-semibold ml-2">{payment.amount.toFixed(2)} Bs.</span>
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                            <div className="flex items-center shrink-0">
+                                <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
+                                <span>Monto:</span>
+                            </div>
+                            <span className="font-semibold">{payment.amount.toFixed(2)} Bs.</span>
                         </div>
-                        <div className="flex items-center">
-                            <Hash className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <span>Referencia:</span>
-                            <span className="font-semibold ml-2 break-all">{payment.referenceNumber}</span>
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                            <div className="flex items-center shrink-0">
+                                <Hash className="mr-2 h-4 w-4 text-muted-foreground" />
+                                <span>Referencia:</span>
+                            </div>
+                            <span className="font-semibold break-all">{payment.referenceNumber}</span>
                         </div>
-                        <div className="flex items-center">
-                            <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <span>Fecha Pago:</span>
-                            <span className="font-semibold ml-2">{format(new Date(payment.paymentDate), "PPP p", { locale: es })}</span>
+                         <div className="flex flex-wrap items-baseline gap-x-2">
+                            <div className="flex items-center shrink-0">
+                                <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
+                                <span>Fecha Pago:</span>
+                            </div>
+                            <span className="font-semibold">{format(new Date(payment.paymentDate), "PPP p", { locale: es })}</span>
                         </div>
                         {payment.buyerPhoneNumber && 
-                          <div className="flex items-center">
-                            <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <span>Teléfono:</span>
-                            <span className="font-semibold ml-2">{payment.buyerPhoneNumber}</span>
+                          <div className="flex flex-wrap items-baseline gap-x-2">
+                            <div className="flex items-center shrink-0">
+                              <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
+                              <span>Teléfono:</span>
+                            </div>
+                            <span className="font-semibold">{payment.buyerPhoneNumber}</span>
                           </div>
                         }
                         {payment.buyerEmail && 
-                          <div className="flex items-center">
-                            <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <span>Email:</span>
-                            <span className="font-semibold ml-2 break-all">{payment.buyerEmail}</span>
+                          <div className="flex flex-wrap items-baseline gap-x-2">
+                             <div className="flex items-center shrink-0">
+                              <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
+                              <span>Email:</span>
+                            </div>
+                            <span className="font-semibold break-all">{payment.buyerEmail}</span>
                           </div>
                         }
                     </CardContent>
