@@ -17,7 +17,11 @@ export interface Payment {
   /**
    * The ticket number associated with the payment.
    */
-  ticketNumber: string;
+  ticketNumber?: string;
+  /**
+   * The list of ticket numbers associated with the payment.
+   */
+  ticketNumbers?: string[];
   /**
    * The quantity of tickets covered by this payment.
    */

@@ -131,7 +131,7 @@ export async function getTicketByNumber(raffleId: string, ticketNumber: string):
 function mapPaymentData(paymentId: string, pData: any, status: PaymentStatus): Payment {
     return {
         paymentId: paymentId,
-        ticketNumber: pData.ticketNumbers ? pData.ticketNumbers.join(', ') : (pData.ticketNumber || "N/A"),
+        ticketNumbers: pData.ticketNumbers || [],
         ticketQuantity: pData.ticketQuantity || 1,
         amount: pData.amount || 0,
         paymentDate: pData.paymentDate instanceof Timestamp ? pData.paymentDate.toDate() : new Date(pData.paymentDate || Date.now()),

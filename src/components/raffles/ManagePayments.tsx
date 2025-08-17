@@ -232,7 +232,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     if (referenceNumber) {
       navigator.clipboard.writeText(referenceNumber)
         .then(() => {
-          toast({ title: "Copiado", description: "Número de referencia copiado al portapapeles." });
+          toast({ title: "Copiado", description: "Número de referencia copiado al portapeles." });
         })
         .catch(err => {
           console.error("Error al copiar referencia:", err);
@@ -335,9 +335,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
                 )}
             </CardContent>
-            <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
+            <CardFooter className="items-center p-6 flex flex-wrap gap-2 border-t pt-4 mt-auto">
               {/* Contenedor del botón de revisión/liberación */}
-              <div className="w-full">
+              <div className="w-full flex-grow flex-basis-full">
                 {!isBeingVerified && (
                   <Button
                     size="sm"
@@ -360,7 +360,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 )}
               </div>
               {/* Contenedor de los botones de acción */}
-              <div className="flex flex-col sm:flex-row gap-2 w-full">
+              <div className="flex flex-row gap-2 w-full flex-grow flex-basis-full">
                 <Button
                   size="sm"
                   variant="outline"
