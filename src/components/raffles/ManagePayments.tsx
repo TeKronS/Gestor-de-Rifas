@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock, Ticket as TicketIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
@@ -269,52 +269,52 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-grow space-y-2 text-sm">
-                 <div className="flex flex-wrap items-center gap-x-2">
-                  <div className="flex items-center">
-                    <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <span>Tickets Solicitados:</span>
-                  </div>
-                  <span className="font-semibold">{pending.ticketQuantity}</span>
-                </div>
-                 <div className="flex flex-wrap items-center gap-x-2">
-                  <div className="flex items-center">
-                    <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <span>Monto Reportado:</span>
-                  </div>
-                  <span className="font-semibold">{pending.amount.toFixed(2)} Bs.</span>
-                </div>
-                 <div className="flex flex-wrap items-center gap-x-2">
-                  <div className="flex items-center">
-                    <ListChecks className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <span>Método:</span>
-                  </div>
-                  <span className="font-semibold">{pending.paymentMethod}</span>
-                </div>
-                 <div className="flex flex-wrap items-center gap-x-2">
-                   <div className="flex items-center">
-                    <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <span>Fecha Pago:</span>
-                  </div>
-                  <span className="font-semibold">{pending.paymentDate}</span>
-                </div>
-                {pending.buyerPhoneNumber && 
-                  <div className="flex flex-wrap items-center gap-x-2">
+                <div className="flex flex-wrap items-center gap-x-2">
                     <div className="flex items-center">
-                      <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
-                      <span>Tel:</span>
+                        <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Tickets Solicitados:</span>
                     </div>
-                    <span className="font-semibold">{pending.buyerPhoneNumber}</span>
-                  </div>
-                }
-                {pending.buyerEmail && 
-                  <div className="flex flex-wrap items-center gap-x-2">
+                    <span className="font-semibold">{pending.ticketQuantity}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2">
                     <div className="flex items-center">
-                      <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
-                      <span>Email:</span>
+                        <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Monto Reportado:</span>
                     </div>
-                    <span className="font-semibold break-all">{pending.buyerEmail}</span>
-                  </div>
-                }
+                    <span className="font-semibold">{pending.amount.toFixed(2)} Bs.</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2">
+                    <div className="flex items-center">
+                        <ListChecks className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Método:</span>
+                    </div>
+                    <span className="font-semibold">{pending.paymentMethod}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2">
+                    <div className="flex items-center">
+                        <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Fecha Pago:</span>
+                    </div>
+                    <span className="font-semibold">{pending.paymentDate}</span>
+                </div>
+                {pending.buyerPhoneNumber && (
+                    <div className="flex flex-wrap items-center gap-x-2">
+                        <div className="flex items-center">
+                        <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Tel:</span>
+                        </div>
+                        <span className="font-semibold">{pending.buyerPhoneNumber}</span>
+                    </div>
+                )}
+                {pending.buyerEmail && (
+                    <div className="flex flex-wrap items-center gap-x-2">
+                        <div className="flex items-center">
+                        <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <span>Email:</span>
+                        </div>
+                        <span className="font-semibold break-all">{pending.buyerEmail}</span>
+                    </div>
+                )}
                 {isBeingVerified && (
                   <div className={cn("mt-3 p-2 rounded-md text-xs font-medium flex items-center justify-center", isVerifiedByCurrentUser ? "bg-accent/20 text-accent-foreground" : "bg-orange-100 text-orange-800")}>
                       <Lock className="mr-2 h-3 w-3" />
@@ -322,58 +322,123 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                   </div>
                 )}
             </CardContent>
-            <CardFooter className="flex flex-col gap-2 border-t pt-4 mt-auto">
-              {/* Contenedor del Botón de Revisión/Liberación */}
-              <div className="w-full">
-                {!isBeingVerified && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-auto py-2 flex items-center justify-center w-full"
-                    onClick={() => handleVerification(pending.id, true)}
-                  >
-                    <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                  </Button>
-                )}
-                {isVerifiedByCurrentUser && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
-                    onClick={() => handleVerification(pending.id, false)}
-                  >
-                    <Unlock className="mr-2 h-4 w-4" /> Liberar
-                  </Button>
-                )}
-              </div>
-              {/* Contenedor para los botones de Acción (Rechazar/Confirmar) */}
-              <div className="flex flex-col gap-2 w-full">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                  onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                >
-                  <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                  <span className="whitespace-normal leading-tight">Rechazar</span>
-                </Button>
-                <Button
-                  size="sm"
-                  className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                  onClick={() => openConfirmDialog(pending)}
-                  disabled={isBeingVerified && !isVerifiedByCurrentUser}
-                >
-                  <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                  <span className="whitespace-normal leading-tight">Confirmar</span>
-                </Button>
-              </div>
+             <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
+                <div className="w-full">
+                    {!isBeingVerified && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-auto py-2 flex items-center justify-center w-full"
+                        onClick={() => handleVerification(pending.id, true)}
+                    >
+                        <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                    </Button>
+                    )}
+                    {isVerifiedByCurrentUser && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
+                        onClick={() => handleVerification(pending.id, false)}
+                    >
+                        <Unlock className="mr-2 h-4 w-4" /> Liberar
+                    </Button>
+                    )}
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 w-full">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                    >
+                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Rechazar</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                        onClick={() => openConfirmDialog(pending)}
+                        disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                    >
+                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Confirmar</span>
+                    </Button>
+                </div>
             </CardFooter>
           </Card>
         )})}
       </div>
     );
   };
+
+  const renderConfirmedPaymentsAsCards = () => {
+    if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos confirmados...</p></div>;
+    if (displayedPayments.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><CheckCircle2 className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos confirmados.</p><p className="text-muted-foreground">Cuando confirme un pago, aparecerá aquí.</p></div>;
+
+    return (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {displayedPayments.map((payment) => (
+                <Card key={payment.paymentId} className="flex flex-col shadow-md hover:shadow-lg transition-all border-2 border-green-500/50">
+                    <CardHeader>
+                        <CardTitle className="text-lg text-primary">
+                            {payment.buyerName}
+                        </CardTitle>
+                        <CardDescription>
+                            CI: {payment.buyerId}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex-grow space-y-2 text-sm">
+                        <div className="flex items-center font-semibold text-primary-foreground bg-primary rounded-md px-3 py-1.5">
+                            <TicketIcon className="mr-2 h-4 w-4" />
+                            <span>Tickets: {payment.ticketNumber}</span>
+                        </div>
+                        <div className="flex items-center">
+                            <DollarSign className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>Monto:</span>
+                            <span className="font-semibold ml-2">{payment.amount.toFixed(2)} Bs.</span>
+                        </div>
+                        <div className="flex items-center">
+                            <Hash className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>Referencia:</span>
+                            <span className="font-semibold ml-2 break-all">{payment.referenceNumber}</span>
+                        </div>
+                        <div className="flex items-center">
+                            <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>Fecha Pago:</span>
+                            <span className="font-semibold ml-2">{format(new Date(payment.paymentDate), "PPP p", { locale: es })}</span>
+                        </div>
+                        {payment.buyerPhoneNumber && 
+                          <div className="flex items-center">
+                            <Phone className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>Teléfono:</span>
+                            <span className="font-semibold ml-2">{payment.buyerPhoneNumber}</span>
+                          </div>
+                        }
+                        {payment.buyerEmail && 
+                          <div className="flex items-center">
+                            <Mail className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>Email:</span>
+                            <span className="font-semibold ml-2 break-all">{payment.buyerEmail}</span>
+                          </div>
+                        }
+                    </CardContent>
+                    <CardFooter className="border-t pt-4 mt-auto">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full text-orange-600 hover:bg-orange-100 hover:text-orange-700 border-orange-500 hover:border-orange-600"
+                            onClick={() => openUnconfirmDialog(payment)}
+                        >
+                            <Undo2 className="h-4 w-4 mr-2"/> Revertir Confirmación
+                        </Button>
+                    </CardFooter>
+                </Card>
+            ))}
+        </div>
+    );
+  }
 
   const renderInternalPaymentsTable = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos...</p></div>;
@@ -470,6 +535,16 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       </div>
     );
   };
+  
+  const renderContent = () => {
+    if (selectedMainFilter === 'public_pending') {
+      return renderPublicPendingPayments();
+    }
+    if (selectedMainFilter === 'confirmed') {
+      return renderConfirmedPaymentsAsCards();
+    }
+    return renderInternalPaymentsTable();
+  }
 
   return (
     <Card>
@@ -517,7 +592,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
              </div>
           )}
         </div>
-        {selectedMainFilter === 'public_pending' ? renderPublicPendingPayments() : renderInternalPaymentsTable()}
+        {renderContent()}
       </CardContent>
 
       {/* AlertDialog para Rechazar */}
