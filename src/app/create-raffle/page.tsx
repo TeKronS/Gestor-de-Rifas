@@ -39,7 +39,7 @@ export default function CreateRafflePage() {
     setIsLoading(true);
     try {
       const counterRef = doc(db, "counters", "rafflesCounter");
-      const newRaffleId = await runTransaction(db, async (transaction) => {
+      await runTransaction(db, async (transaction) => {
         const counterDoc = await transaction.get(counterRef);
         let currentNumericId = 0;
         if (counterDoc.exists()) {
@@ -50,7 +50,7 @@ export default function CreateRafflePage() {
         }
         
         const nextNumericId = currentNumericId + 1;
-        const formattedRaffleId = `raffleid${String(nextNumericId).padStart(5, '0')}`;
+        const formattedRaffleId = `raffle${String(nextNumericId).padStart(5, '0')}`;
         
         transaction.update(counterRef, { currentId: nextNumericId });
 

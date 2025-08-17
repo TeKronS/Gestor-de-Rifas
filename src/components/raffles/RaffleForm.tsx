@@ -46,7 +46,10 @@ const raffleFormSchema = z.object({
   prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
 }).refine(data => data.maxTicketsPerPurchase >= data.minTicketsPerPurchase, {
   message: "El máximo de tickets no puede ser menor que el mínimo.",
-  path: ["maxTicketsPerPurchase"], // Path to the field that will display the error
+  path: ["maxTicketsPerPurchase"],
+}).refine(data => data.maxTicketsPerPurchase <= data.ticketQuantity, {
+  message: "El máximo por compra no puede ser mayor al total de tickets.",
+  path: ["maxTicketsPerPurchase"],
 });
 
 
@@ -78,21 +81,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
   });
 
   const handleFormSubmit = async (data: RaffleFormData) => {
-    // This check is now handled by zod's refine method, but we can keep it for extra safety if needed.
-    if (data.minTicketsPerPurchase > data.maxTicketsPerPurchase) {
-        form.setError("maxTicketsPerPurchase", {
-            type: "manual",
-            message: "La cantidad máxima por compra no puede ser menor a la cantidad mínima."
-        });
-        return;
-    }
-    if (data.maxTicketsPerPurchase > data.ticketQuantity) {
-        form.setError("maxTicketsPerPurchase", {
-            type: "manual",
-            message: "La cantidad máxima por compra no puede ser mayor a la cantidad total de tickets."
-        });
-        return;
-    }
+    // Validations are now fully handled by the Zod schema with refine.
     await onSubmit(data);
   };
 
