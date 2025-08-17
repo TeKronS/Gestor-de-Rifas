@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock, Ticket as TicketIcon } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock, Ticket as TicketIcon, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
@@ -66,6 +66,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // For payments from the subcollection
   const [selectedMainFilter, setSelectedMainFilter] = useState<PaymentStatus | "public_pending">('public_pending');
   const [selectedRejectionSubFilter, setSelectedRejectionSubFilter] = useState<PaymentStatus | 'all'>('all');
+  const [confirmedSearchTerm, setConfirmedSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const { user: adminUser } = useAuth(); // Get admin user info
@@ -127,18 +128,30 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   }, [selectedMainFilter, raffleId, toast, fetchProcessedPayments]);
 
-  // Effect to filter the displayed payments based on the sub-filter
+  // Effect to filter the displayed payments based on the sub-filter and search term
   useEffect(() => {
+    let currentPayments = [...allPayments];
+    
+    // Sub-filter for rejections
     if (selectedMainFilter === 'rejected') {
-      if (selectedRejectionSubFilter === 'all') {
-        setDisplayedPayments(allPayments);
-      } else {
-        setDisplayedPayments(allPayments.filter(p => p.status === selectedRejectionSubFilter));
+      if (selectedRejectionSubFilter !== 'all') {
+        currentPayments = currentPayments.filter(p => p.status === selectedRejectionSubFilter);
       }
-    } else {
-       setDisplayedPayments(allPayments);
     }
-  }, [allPayments, selectedRejectionSubFilter, selectedMainFilter]);
+
+    // Search for confirmed payments
+    if (selectedMainFilter === 'confirmed' && confirmedSearchTerm) {
+      const term = confirmedSearchTerm.toLowerCase();
+      currentPayments = currentPayments.filter(p => 
+        p.buyerId?.toLowerCase().includes(term) ||
+        (Array.isArray(p.ticketNumbers) && p.ticketNumbers.some(num => num.includes(term))) ||
+        p.referenceNumber?.toLowerCase().includes(term)
+      );
+    }
+
+    setDisplayedPayments(currentPayments);
+
+  }, [allPayments, selectedRejectionSubFilter, selectedMainFilter, confirmedSearchTerm]);
 
   const handleInternalStatusChange = async (paymentId: string, currentStatus: PaymentStatus, newStatus: PaymentStatus) => {
     try {
@@ -377,7 +390,12 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const renderConfirmedPaymentsAsCards = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos confirmados...</p></div>;
-    if (displayedPayments.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><CheckCircle2 className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos confirmados.</p><p className="text-muted-foreground">Cuando confirme un pago, aparecerá aquí.</p></div>;
+    if (displayedPayments.length === 0) {
+      if (confirmedSearchTerm) {
+        return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No se encontraron pagos.</p><p className="text-muted-foreground">Intente con otro término de búsqueda.</p></div>;
+      }
+      return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><CheckCircle2 className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos confirmados.</p><p className="text-muted-foreground">Cuando confirme un pago, aparecerá aquí.</p></div>;
+    }
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -394,7 +412,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     <CardContent className="flex-grow space-y-2 text-sm">
                         <div className="flex items-center font-semibold text-primary-foreground bg-primary rounded-md px-3 py-1.5">
                             <TicketIcon className="mr-2 h-4 w-4" />
-                            <span>Tickets: {payment.ticketNumber}</span>
+                            <span>Tickets: {(Array.isArray(payment.ticketNumbers) ? payment.ticketNumbers.join(', ') : 'N/A')}</span>
                         </div>
                         <div className="flex flex-wrap items-baseline gap-x-2">
                             <div className="flex items-center shrink-0">
@@ -602,6 +620,20 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                      ))}
                  </div>
              </div>
+          )}
+          {selectedMainFilter === 'confirmed' && (
+            <div className="border-t pt-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Buscar por Cédula, N° Ticket o Referencia..."
+                  value={confirmedSearchTerm}
+                  onChange={(e) => setConfirmedSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
           )}
         </div>
         {renderContent()}

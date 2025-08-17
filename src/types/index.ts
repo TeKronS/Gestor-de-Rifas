@@ -120,5 +120,3 @@ export interface Winner extends WinnerFormData {
   createdAt: Date; // Firestore Timestamp converted to Date
   // awardDate is already part of WinnerFormData as Date
 }
-
-    
