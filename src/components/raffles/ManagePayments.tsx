@@ -359,7 +359,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 variant="outline"
                 className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
                 onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                disabled={!isVerifiedByCurrentUser}
               >
                 <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
                 <span className="whitespace-normal leading-tight">Rechazar</span>
@@ -368,7 +368,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 size="sm"
                 className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                 onClick={() => openConfirmDialog(pending)}
-                disabled={isBeingVerified && !isVerifiedByCurrentUser}
+                disabled={!isVerifiedByCurrentUser}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
                 <span className="whitespace-normal leading-tight">Confirmar</span>
