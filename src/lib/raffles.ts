@@ -234,9 +234,10 @@ export async function setPendingPaymentVerificationStatus(raffleId: string, pend
     }
 }
 
-export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry, adminUser: User): Promise<void> {
+export async function processPendingPayment(raffleId: string, pendingPaymentDocId: string, paymentData: RawPendingPublicPaymentEntry, adminUser: User): Promise<string[]> {
   const raffleDocRef = doc(db, "Rifas", raffleId);
   const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
+  let assignedTicketNumbers: string[] = [];
 
   try {
     await runTransaction(db, async (transaction) => {
@@ -260,7 +261,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
         throw new Error("Not enough available tickets in the raffle.");
       }
       
-      const assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
+      assignedTicketNumbers = raffleData.availableTicketNumbers.slice(0, numTicketsToAssign);
       const remainingAvailableTickets = raffleData.availableTicketNumbers.slice(numTicketsToAssign);
       
       const confirmedPaymentId = pendingPaymentDocId; 
@@ -294,6 +295,7 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
       
       transaction.delete(pendingPaymentDocRef);
     });
+    return assignedTicketNumbers;
   } catch (error) {
     console.error("Error processing pending payment within transaction:", error);
     // Rethrow the error so the calling function in the component knows it failed

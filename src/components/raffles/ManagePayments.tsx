@@ -193,8 +193,26 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
 
     try {
-      await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
+      const assignedTickets = await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
+      
+      // Open mail client if email exists
+      if (paymentToConfirm.buyerEmail) {
+        const subject = encodeURIComponent(`Confirmación de Compra y Números de Rifa - ${paymentToConfirm.raffleTitle || 'Nuestra Rifa'}`);
+        const body = encodeURIComponent(
+`Hola ${paymentToConfirm.buyerName},
+
+¡Tu pago ha sido confirmado exitosamente!
+
+Estos son tus números de ticket para la rifa:
+${assignedTickets.join(', ')}
+
+Gracias por participar y ¡mucha suerte!
+`
+        );
+        window.open(`mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`, '_blank');
+      }
+
       // Real-time listener will handle the UI update automatically
     } catch(error) {
         console.error("Error al confirmar pago:", error);
