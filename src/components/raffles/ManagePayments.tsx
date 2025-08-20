@@ -80,6 +80,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
 
   const [isUnconfirmDialogOpen, setIsUnconfirmDialogOpen] = useState(false);
   const [paymentToUnconfirm, setPaymentToUnconfirm] = useState<Payment | null>(null);
+  
+  const [duplicateReferences, setDuplicateReferences] = useState<string[]>([]); // Store IDs of payments with duplicate refs
 
   const statusesToHideTicketNumber: (PaymentStatus | "public_pending")[] = ['rejected', 'late', 'invalid_date', 'invalid_amount', 'null_reference', 'public_pending'];
 
@@ -242,22 +244,23 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const handleVerification = async (pendingPayment: RawPendingPublicPaymentEntry, lock: boolean) => {
     if (!adminUser) return;
     
-    // If we are trying to lock the payment, first check for duplicate reference
+    setDuplicateReferences(prev => prev.filter(id => id !== pendingPayment.id));
+
     if (lock) {
       try {
         const isUnique = await isReferenceNumberUnique(raffleId, pendingPayment.reference);
         if (!isUnique) {
           toast({
             title: "Referencia Duplicada",
-            description: `La referencia "${pendingPayment.reference}" ya fue utilizada en un pago confirmado para esta rifa.`,
+            description: `La referencia "${pendingPayment.reference}" ya fue utilizada. Solo podrá rechazar este pago.`,
             variant: "destructive",
           });
-          return; // Stop the process
+          setDuplicateReferences(prev => [...prev, pendingPayment.id]);
         }
       } catch (error) {
         console.error("Error checking reference uniqueness:", error);
         toast({ title: "Error de Verificación", description: "No se pudo comprobar la referencia. Intente de nuevo.", variant: "destructive" });
-        return; // Stop the process
+        return;
       }
     }
 
@@ -269,6 +272,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
   };
 
+
   const renderPublicPendingPayments = () => {
     if (isLoading) return <div className="text-center py-8"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto"></div><p className="mt-4 text-muted-foreground">Cargando pagos enviados...</p></div>;
     if (publicPendingEntries.length === 0) return <div className="text-center py-12 border-2 border-dashed border-border rounded-lg"><Inbox className="mx-auto h-12 w-12 text-muted-foreground mb-4" /><p className="text-lg font-medium">No hay pagos enviados por clientes pendientes de revisión.</p><p className="text-muted-foreground">La lista se actualizará en tiempo real.</p></div>;
@@ -278,7 +282,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         {publicPendingEntries.map((pending) => {
           const isBeingVerified = !!pending.beingVerifiedBy;
           const isVerifiedByCurrentUser = isBeingVerified && pending.beingVerifiedBy?.adminId === adminUser?.id;
-          const cardBorderColor = isVerifiedByCurrentUser ? 'border-accent' : isBeingVerified ? 'border-orange-400' : 'border-border';
+          const isDuplicate = duplicateReferences.includes(pending.id);
+          const cardBorderColor = isVerifiedByCurrentUser && isDuplicate ? 'border-destructive' : isVerifiedByCurrentUser ? 'border-accent' : isBeingVerified ? 'border-orange-400' : 'border-border';
 
           return (
           <Card key={pending.id} className={cn("flex flex-col shadow-md hover:shadow-lg transition-all border-2", cardBorderColor)}>
@@ -347,9 +352,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                     </div>
                 )}
                 {isBeingVerified && (
-                  <div className={cn("mt-3 p-2 rounded-md text-xs font-medium flex items-center justify-center", isVerifiedByCurrentUser ? "bg-accent/20 text-accent-foreground" : "bg-orange-100 text-orange-800")}>
+                  <div className={cn("mt-3 p-2 rounded-md text-xs font-medium flex items-center justify-center", isVerifiedByCurrentUser && isDuplicate ? "bg-destructive/20 text-destructive-foreground" : isVerifiedByCurrentUser ? "bg-accent/20 text-accent-foreground" : "bg-orange-100 text-orange-800")}>
                       <Lock className="mr-2 h-3 w-3" />
-                      {isVerifiedByCurrentUser ? "Siendo revisado por ti" : `En revisión por ${pending.beingVerifiedBy?.adminName || 'otro admin'}`}
+                      {isVerifiedByCurrentUser ? (isDuplicate ? "Ref. Duplicada - Solo Rechazar" : "Siendo revisado por ti") : `En revisión por ${pending.beingVerifiedBy?.adminName || 'otro admin'}`}
                   </div>
                 )}
             </CardContent>
@@ -390,7 +395,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                         size="sm"
                         className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                         onClick={() => openConfirmDialog(pending)}
-                        disabled={!isVerifiedByCurrentUser}
+                        disabled={!isVerifiedByCurrentUser || isDuplicate}
                     >
                         <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
                         <span className="whitespace-normal leading-tight">Confirmar</span>
