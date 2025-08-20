@@ -401,11 +401,10 @@ Gracias por participar y ¡mucha suerte!
                     <Unlock className="mr-2 h-4 w-4" /> Liberar
                 </Button>
                 )}
-                <div className="flex flex-row gap-2 w-full">
                 <Button
                     size="sm"
                     variant="outline"
-                    className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                    className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
                     onClick={() => openRejectionDialogForPublicPending(pending.id)}
                     disabled={!isVerifiedByCurrentUser}
                 >
@@ -414,14 +413,13 @@ Gracias por participar y ¡mucha suerte!
                 </Button>
                 <Button
                     size="sm"
-                    className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                    className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                     onClick={() => openConfirmDialog(pending)}
                     disabled={!isVerifiedByCurrentUser || isDuplicate}
                 >
                     <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
                     <span className="whitespace-normal leading-tight">Confirmar</span>
                 </Button>
-                </div>
             </CardFooter>
           </Card>
         )})}
@@ -742,3 +740,5 @@ Gracias por participar y ¡mucha suerte!
     </Card>
   );
 }
+
+    
