@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Search, UserCircle, AlertCircle, Ticket as TicketIcon, Tag, Eye, EyeOff } from 'lucide-react';
+import { Search, UserCircle, AlertCircle, Ticket as TicketIcon, Tag, Eye, EyeOff, Phone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ViewPurchasedTicketsProps {
@@ -124,6 +124,14 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     }
   }
 
+  const formatWhatsAppLink = (phone?: string): string | null => {
+    if (!phone) return null;
+    const cleanedPhone = phone.replace(/\D/g, ''); // Remove all non-digit characters
+    const phoneWithoutLeadingZero = cleanedPhone.startsWith('0') ? cleanedPhone.substring(1) : cleanedPhone;
+    if (phoneWithoutLeadingZero.length < 10) return null; // Basic validation for Venezuelan numbers (e.g., 4141234567)
+    return `https://wa.me/58${phoneWithoutLeadingZero}`;
+  };
+
   let content;
   if (isLoadingAllTickets && !activeSearchQuery) { 
     content = (
@@ -172,16 +180,35 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
               <TableHead><Tag className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
               <TableHead><UserCircle className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
               <TableHead>Cédula</TableHead>
+              <TableHead><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {displayedTickets.map((ticket) => (
-              <TableRow key={ticket.id}>
-                <TableCell className="font-medium">{ticket.ticketNumber}</TableCell>
-                <TableCell>{ticket.buyerName}</TableCell>
-                <TableCell>{ticket.buyerId}</TableCell>
-              </TableRow>
-            ))}
+            {displayedTickets.map((ticket) => {
+              const whatsappLink = formatWhatsAppLink(ticket.buyerPhoneNumber);
+              return (
+                <TableRow key={ticket.id}>
+                  <TableCell className="font-medium">{ticket.ticketNumber}</TableCell>
+                  <TableCell>
+                    {whatsappLink ? (
+                      <a 
+                        href={whatsappLink} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline hover:text-accent font-medium"
+                        title={`Enviar WhatsApp a ${ticket.buyerName}`}
+                      >
+                        {ticket.buyerName}
+                      </a>
+                    ) : (
+                      ticket.buyerName
+                    )}
+                  </TableCell>
+                  <TableCell>{ticket.buyerId}</TableCell>
+                  <TableCell>{ticket.buyerPhoneNumber || 'N/A'}</TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -204,21 +231,18 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
-              onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-              disabled={isLoadingAllTickets || isSearchingSpecificTicket}
+              onKeyUp={(e) => { if (e.key === 'Enter') handleSearch(); }}
             />
           </div>
-          <Button onClick={handleSearch} disabled={isSearchingSpecificTicket || isLoadingAllTickets || !searchTerm.trim()} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+          <Button onClick={handleSearch} disabled={isSearchingSpecificTicket}>
             <Search className="mr-2 h-4 w-4" />
-            {isSearchingSpecificTicket ? "Buscando..." : "Buscar Ticket"}
+            {isSearchingSpecificTicket ? "Buscando..." : "Buscar"}
+          </Button>
+          <Button onClick={handleToggleOrShowAllButton} variant="secondary" disabled={isLoadingAllTickets}>
+            <MainButtonIcon className="mr-2 h-4 w-4" />
+            {mainButtonText}
           </Button>
         </div>
-        
-        <Button onClick={handleToggleOrShowAllButton} variant="outline" disabled={isLoadingAllTickets || isSearchingSpecificTicket || (allConfirmedTickets.length === 0 && !activeSearchQuery) }>
-          <MainButtonIcon className="mr-2 h-4 w-4" />
-          {mainButtonText}
-        </Button>
-
         {content}
       </CardContent>
     </Card>
