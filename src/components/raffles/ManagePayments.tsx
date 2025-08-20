@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
 import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo } from '@/types';
-import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment } from '@/lib/raffles';
+import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment, isReferenceNumberUnique } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -239,10 +239,30 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     }
   };
 
-  const handleVerification = async (pendingPaymentId: string, lock: boolean) => {
+  const handleVerification = async (pendingPayment: RawPendingPublicPaymentEntry, lock: boolean) => {
     if (!adminUser) return;
+    
+    // If we are trying to lock the payment, first check for duplicate reference
+    if (lock) {
+      try {
+        const isUnique = await isReferenceNumberUnique(raffleId, pendingPayment.reference);
+        if (!isUnique) {
+          toast({
+            title: "Referencia Duplicada",
+            description: `La referencia "${pendingPayment.reference}" ya fue utilizada en un pago confirmado para esta rifa.`,
+            variant: "destructive",
+          });
+          return; // Stop the process
+        }
+      } catch (error) {
+        console.error("Error checking reference uniqueness:", error);
+        toast({ title: "Error de Verificación", description: "No se pudo comprobar la referencia. Intente de nuevo.", variant: "destructive" });
+        return; // Stop the process
+      }
+    }
+
     try {
-        await setPendingPaymentVerificationStatus(raffleId, pendingPaymentId, lock ? { adminId: adminUser.id, adminName: adminUser.name || adminUser.email } : null);
+        await setPendingPaymentVerificationStatus(raffleId, pendingPayment.id, lock ? { adminId: adminUser.id, adminName: adminUser.name || adminUser.email } : null);
     } catch (error) {
         console.error("Error updating verification status:", error);
         toast({ title: "Error", description: "No se pudo cambiar el estado de revisión.", variant: "destructive" });
@@ -334,45 +354,49 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
                 )}
             </CardContent>
             <CardFooter className="items-center p-6 flex flex-col gap-2 border-t pt-4 mt-auto">
-              {!isBeingVerified && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-auto py-2 flex items-center justify-center w-full"
-                  onClick={() => handleVerification(pending.id, true)}
-                >
-                  <Lock className="mr-2 h-4 w-4" /> Revisar Pago
-                </Button>
-              )}
-              {isVerifiedByCurrentUser && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
-                  onClick={() => handleVerification(pending.id, false)}
-                >
-                  <Unlock className="mr-2 h-4 w-4" /> Liberar
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                disabled={!isVerifiedByCurrentUser}
-              >
-                <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span className="whitespace-normal leading-tight">Rechazar</span>
-              </Button>
-              <Button
-                size="sm"
-                className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                onClick={() => openConfirmDialog(pending)}
-                disabled={!isVerifiedByCurrentUser}
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                <span className="whitespace-normal leading-tight">Confirmar</span>
-              </Button>
+                <div className="flex flex-col gap-2 w-full">
+                    {!isBeingVerified && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-auto py-2 flex items-center justify-center w-full"
+                        onClick={() => handleVerification(pending, true)}
+                    >
+                        <Lock className="mr-2 h-4 w-4" /> Revisar Pago
+                    </Button>
+                    )}
+                    {isVerifiedByCurrentUser && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-auto py-2 flex items-center justify-center border-orange-500 text-orange-600 hover:bg-orange-100 hover:text-orange-700 w-full"
+                        onClick={() => handleVerification(pending, false)}
+                    >
+                        <Unlock className="mr-2 h-4 w-4" /> Liberar
+                    </Button>
+                    )}
+                    <div className="flex flex-row gap-2 w-full">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                        disabled={!isVerifiedByCurrentUser}
+                    >
+                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Rechazar</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                        onClick={() => openConfirmDialog(pending)}
+                        disabled={!isVerifiedByCurrentUser}
+                    >
+                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Confirmar</span>
+                    </Button>
+                    </div>
+                </div>
             </CardFooter>
           </Card>
         )})}

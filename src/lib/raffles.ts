@@ -192,6 +192,36 @@ export async function getPendingPublicPayments(raffleId: string): Promise<RawPen
   }
 }
 
+export async function isReferenceNumberUnique(raffleId: string, referenceNumber: string): Promise<boolean> {
+  if (!referenceNumber) {
+    // If reference is empty or null, we can consider it "unique" to not block it,
+    // though a separate validation might be needed if reference is mandatory.
+    return true; 
+  }
+
+  try {
+    const raffleDoc = await getRaffleById(raffleId);
+    if (!raffleDoc || !raffleDoc.paymentSummary || !raffleDoc.paymentSummary.confirmed) {
+      return true; // No confirmed payments means the reference must be unique.
+    }
+
+    const confirmedPayments = raffleDoc.paymentSummary.confirmed;
+    for (const paymentId in confirmedPayments) {
+      if (confirmedPayments[paymentId].referenceNumber === referenceNumber) {
+        return false; // Found a duplicate
+      }
+    }
+
+    return true; // No duplicates found
+  } catch (error) {
+    console.error("Error checking for duplicate reference number:", error);
+    // In case of error, we throw it to be handled by the caller.
+    // This prevents accidentally allowing a duplicate if the check fails.
+    throw new Error("Could not verify reference number.");
+  }
+}
+
+
 export async function setPendingPaymentVerificationStatus(raffleId: string, pendingPaymentDocId: string, verificationInfo: VerificationInfo | null): Promise<void> {
     const pendingPaymentDocRef = doc(db, "Rifas", raffleId, "PagosPublicosPendientes", pendingPaymentDocId);
     try {
@@ -215,6 +245,14 @@ export async function processPendingPayment(raffleId: string, pendingPaymentDocI
         throw new Error(`Raffle ${raffleId} not found.`);
       }
       const raffleData = raffleSnap.data() as Raffle;
+
+      // Double-check for duplicate reference inside the transaction for maximum safety
+      const confirmedPayments = raffleData.paymentSummary?.confirmed || {};
+      for (const paymentId in confirmedPayments) {
+        if (confirmedPayments[paymentId].referenceNumber === paymentData.reference) {
+          throw new Error(`Referencia duplicada: ${paymentData.reference} ya existe.`);
+        }
+      }
 
       const numTicketsToAssign = paymentData.ticketQuantity;
       if (raffleData.availableTicketNumbers.length < numTicketsToAssign) {
