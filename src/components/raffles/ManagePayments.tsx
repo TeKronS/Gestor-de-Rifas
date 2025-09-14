@@ -198,16 +198,27 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       
       // Open email client if email exists
       if (paymentToConfirm.buyerEmail) {
-        const subject = encodeURIComponent(`Confirmación de Compra y Números de Rifa - ${paymentToConfirm.raffleTitle || 'Nuestra Rifa'}`);
+        const subject = encodeURIComponent(`[Rifas-Admin-Pro] Compra Aprobada - Rifa "${paymentToConfirm.raffleTitle || 'Nuestra Rifa'}"`);
+        
+        const ticketsFormatted = assignedTickets.map(ticket => `🎟️ **${ticket}**`).join('\n');
+
         const body = encodeURIComponent(
-`Hola ${paymentToConfirm.buyerName},
+`🎉 COMPRA APROBADA 🎉
 
-¡Tu pago ha sido confirmado exitosamente!
+Hola ${paymentToConfirm.buyerName},
 
-Estos son tus números de ticket para la rifa:
-${assignedTickets.join(', ')}
+Tu compra ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!
 
-Gracias por participar y ¡mucha suerte!
+---
+
+**BOLETOS COMPRADOS:**
+${ticketsFormatted}
+
+---
+
+Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el día del sorteo te contactaremos para darte la buena noticia.
+
+¡Mucha suerte!
 `
         );
 
@@ -412,6 +423,7 @@ Gracias por participar y ¡mucha suerte!
                     <Unlock className="mr-2 h-4 w-4" /> Liberar
                 </Button>
                 )}
+                <div className="flex flex-row gap-2 w-full">
                 <Button
                     size="sm"
                     variant="outline"
@@ -431,6 +443,7 @@ Gracias por participar y ¡mucha suerte!
                     <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
                     <span className="whitespace-normal leading-tight">Confirmar</span>
                 </Button>
+                </div>
             </CardFooter>
           </Card>
         )})}
