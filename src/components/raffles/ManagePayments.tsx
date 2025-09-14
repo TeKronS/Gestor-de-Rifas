@@ -196,7 +196,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       const assignedTickets = await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
       
-      // Open Gmail compose window in new tab if email exists
+      // Open email client if email exists
       if (paymentToConfirm.buyerEmail) {
         const subject = encodeURIComponent(`Confirmación de Compra y Números de Rifa - ${paymentToConfirm.raffleTitle || 'Nuestra Rifa'}`);
         const body = encodeURIComponent(
@@ -210,8 +210,8 @@ ${assignedTickets.join(', ')}
 Gracias por participar y ¡mucha suerte!
 `
         );
-        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${paymentToConfirm.buyerEmail}&su=${subject}&body=${body}`;
-        window.open(gmailUrl, '_blank');
+        const mailtoUrl = `mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`;
+        window.location.href = mailtoUrl;
       }
 
       // Real-time listener will handle the UI update automatically
