@@ -210,8 +210,19 @@ ${assignedTickets.join(', ')}
 Gracias por participar y ¡mucha suerte!
 `
         );
-        const mailtoUrl = `mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`;
-        window.location.href = mailtoUrl;
+
+        // Simple mobile detection to use the best method
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+        if (isMobile) {
+          // Use mailto: for mobile devices for better app integration
+          const mailtoUrl = `mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`;
+          window.location.href = mailtoUrl;
+        } else {
+          // Use Gmail web interface for desktop for a better browser experience
+          const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${paymentToConfirm.buyerEmail}&su=${subject}&body=${body}`;
+          window.open(gmailUrl, '_blank');
+        }
       }
 
       // Real-time listener will handle the UI update automatically
@@ -279,7 +290,7 @@ Gracias por participar y ¡mucha suerte!
           setDuplicateReferences(prev => [...prev, pendingPayment.id]);
         }
       } catch (error) {
-        console.error("Error checking reference uniqueness:", error);
+        console.error("Error checking reference uniqueness uniqueness:", error);
         toast({ title: "Error de Verificación", description: "No se pudo comprobar la referencia. Intente de nuevo.", variant: "destructive" });
         return; // Stop if we can't verify
       }
