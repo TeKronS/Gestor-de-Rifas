@@ -202,7 +202,7 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       
       if (paymentToConfirm.buyerEmail) {
         const raffleTitle = raffleDetails.title || 'Nuestra Rifa';
-        const subject = encodeURIComponent(`[Rifas-Admin-Pro] Compra Aprobada - Rifa "${raffleTitle}"`);
+        const subject = encodeURIComponent(`[GanaconlosJ] Compra Aprobada - Rifa "${raffleTitle}"`);
         
         const ticketsFormatted = assignedTickets.map(ticket => `🎟️ **${ticket}**`).join('\n');
         
@@ -428,7 +428,7 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                     <Button
                         size="sm"
                         variant="outline"
-                        className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                        className="w-full flex-1 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
                         onClick={() => openRejectionDialogForPublicPending(pending.id)}
                         disabled={!isVerifiedByCurrentUser}
                     >
@@ -437,7 +437,7 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                     </Button>
                     <Button
                         size="sm"
-                        className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                        className="w-full flex-1 bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
                         onClick={() => openConfirmDialog(pending)}
                         disabled={!isVerifiedByCurrentUser || isDuplicate}
                     >
