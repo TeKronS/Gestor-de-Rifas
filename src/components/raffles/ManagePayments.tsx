@@ -3,8 +3,8 @@
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
 import type { PaymentStatus } from '@/services/payment'; 
-import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo } from '@/types';
-import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment, isReferenceNumberUnique } from '@/lib/raffles';
+import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo, Raffle } from '@/types';
+import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment, isReferenceNumberUnique, getRaffleById } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -62,6 +62,7 @@ const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
 
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [allPayments, setAllPayments] = useState<Payment[]>([]); // For processed payments (confirmed, rejected, etc.)
+  const [raffleDetails, setRaffleDetails] = useState<Raffle | null>(null);
   const [displayedPayments, setDisplayedPayments] = useState<Payment[]>([]); // What is actually shown in the table
   const [publicPendingEntries, setPublicPendingEntries] = useState<RawPendingPublicPaymentEntry[]>([]); // For payments from the subcollection
   const [selectedMainFilter, setSelectedMainFilter] = useState<PaymentStatus | "public_pending">('public_pending');
@@ -103,6 +104,9 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   useEffect(() => {
     let unsubscribe = () => {};
     
+    // Fetch raffle details once
+    getRaffleById(raffleId).then(setRaffleDetails);
+
     if (selectedMainFilter === 'public_pending') {
       setIsLoading(true);
       const pendingPaymentsRef = collection(db, "Rifas", raffleId, "PagosPublicosPendientes");
@@ -187,8 +191,8 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   };
 
   const handleConfirmPayment = async () => {
-    if (!paymentToConfirm || !adminUser) {
-        toast({ title: "Error", description: "No se pudo obtener la información del pago o del administrador.", variant: "destructive" });
+    if (!paymentToConfirm || !adminUser || !raffleDetails) {
+        toast({ title: "Error", description: "No se pudo obtener la información del pago, rifa o administrador.", variant: "destructive" });
         return;
     }
 
@@ -196,19 +200,23 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       const assignedTickets = await processPendingPayment(raffleId, paymentToConfirm.id, paymentToConfirm, adminUser);
       toast({ title: "Pago Confirmado", description: `El pago pendiente ${paymentToConfirm.id} ha sido confirmado.` });
       
-      // Open email client if email exists
       if (paymentToConfirm.buyerEmail) {
-        const subject = encodeURIComponent(`[Rifas-Admin-Pro] Compra Aprobada - Rifa "${paymentToConfirm.raffleTitle || 'Nuestra Rifa'}"`);
+        const raffleTitle = raffleDetails.title || 'Nuestra Rifa';
+        const subject = encodeURIComponent(`[Rifas-Admin-Pro] Compra Aprobada - Rifa "${raffleTitle}"`);
         
         const ticketsFormatted = assignedTickets.map(ticket => `🎟️ **${ticket}**`).join('\n');
+        
+        const headerLink = raffleDetails.headerImageUrl 
+          ? `Para ver la imagen de la rifa, haz clic aquí: ${raffleDetails.headerImageUrl}\n\n`
+          : '';
 
         const body = encodeURIComponent(
 `🎉 COMPRA APROBADA 🎉
 
 Hola ${paymentToConfirm.buyerName},
 
-Tu compra ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!
-
+Tu compra para la rifa "${raffleTitle}" ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!
+${headerLink}
 ---
 
 **BOLETOS COMPRADOS:**
@@ -222,21 +230,17 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
 `
         );
 
-        // Simple mobile detection to use the best method
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
         if (isMobile) {
-          // Use mailto: for mobile devices for better app integration
           const mailtoUrl = `mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`;
           window.location.href = mailtoUrl;
         } else {
-          // Use Gmail web interface for desktop for a better browser experience
           const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${paymentToConfirm.buyerEmail}&su=${subject}&body=${body}`;
           window.open(gmailUrl, '_blank');
         }
       }
 
-      // Real-time listener will handle the UI update automatically
     } catch(error) {
         console.error("Error al confirmar pago:", error);
         const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
@@ -285,7 +289,6 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
   const handleVerification = async (pendingPayment: RawPendingPublicPaymentEntry, lock: boolean) => {
     if (!adminUser) return;
     
-    // Clear previous duplicate status for this specific payment when re-evaluating
     setDuplicateReferences(prev => prev.filter(id => id !== pendingPayment.id));
 
     if (lock) {
@@ -297,17 +300,15 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
             description: `La referencia "${pendingPayment.reference}" ya fue utilizada. Solo podrá rechazar este pago.`,
             variant: "destructive",
           });
-          // Set this payment as having a duplicate reference
           setDuplicateReferences(prev => [...prev, pendingPayment.id]);
         }
       } catch (error) {
         console.error("Error checking reference uniqueness uniqueness:", error);
         toast({ title: "Error de Verificación", description: "No se pudo comprobar la referencia. Intente de nuevo.", variant: "destructive" });
-        return; // Stop if we can't verify
+        return; 
       }
     }
 
-    // Proceed to lock/unlock the payment for review
     try {
         await setPendingPaymentVerificationStatus(raffleId, pendingPayment.id, lock ? { adminId: adminUser.id, adminName: adminUser.name || adminUser.email } : null);
     } catch (error) {
@@ -424,25 +425,25 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                 </Button>
                 )}
                 <div className="flex flex-row gap-2 w-full">
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
-                    onClick={() => openRejectionDialogForPublicPending(pending.id)}
-                    disabled={!isVerifiedByCurrentUser}
-                >
-                    <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Rechazar</span>
-                </Button>
-                <Button
-                    size="sm"
-                    className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
-                    onClick={() => openConfirmDialog(pending)}
-                    disabled={!isVerifiedByCurrentUser || isDuplicate}
-                >
-                    <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
-                    <span className="whitespace-normal leading-tight">Confirmar</span>
-                </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full text-red-600 hover:bg-red-100 hover:text-red-700 border-red-500 hover:border-red-600 h-auto py-2 flex items-center justify-center"
+                        onClick={() => openRejectionDialogForPublicPending(pending.id)}
+                        disabled={!isVerifiedByCurrentUser}
+                    >
+                        <XCircle className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Rechazar</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="w-full bg-green-600 hover:bg-green-700 text-white h-auto py-2 flex items-center justify-center"
+                        onClick={() => openConfirmDialog(pending)}
+                        disabled={!isVerifiedByCurrentUser || isDuplicate}
+                    >
+                        <CheckCircle2 className="mr-2 h-4 w-4 flex-shrink-0" />
+                        <span className="whitespace-normal leading-tight">Confirmar</span>
+                    </Button>
                 </div>
             </CardFooter>
           </Card>
@@ -764,5 +765,3 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
     </Card>
   );
 }
-
-    
