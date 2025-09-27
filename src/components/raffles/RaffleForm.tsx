@@ -30,7 +30,6 @@ const prizeSchema = z.object({
 const raffleFormSchema = z.object({
   title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
   imageUrl: z.string().min(1, { message: "La URL de la imagen es obligatoria." }).url({ message: "Por favor ingrese una URL válida para la imagen." }),
-  headerImageUrl: z.string().url({ message: "Por favor ingrese una URL válida para la imagen de cabecera." }).optional().or(z.literal('')),
   ticketQuantity: z.union([
     z.literal(999),
     z.literal(9999),
@@ -67,7 +66,6 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     defaultValues: initialData || {
       title: '',
       imageUrl: '',
-      headerImageUrl: '',
       ticketQuantity: 999,
       price: 1, 
       minTicketsPerPurchase: 1,
@@ -136,28 +134,6 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
               )}
             />
             
-            <FormField
-              control={form.control}
-              name="headerImageUrl"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>URL de Imagen para Cabecera de Correo (Opcional)</FormLabel>
-                  <div className="relative">
-                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <FormControl>
-                      <Input 
-                        type="text" 
-                        placeholder="https://ejemplo.com/cabecera-correo.png" 
-                        {...field} 
-                        className="pl-10" 
-                      />
-                    </FormControl>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}

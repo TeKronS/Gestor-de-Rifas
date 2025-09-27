@@ -77,7 +77,6 @@ export default function CreateRafflePage() {
         const raffleToCreate = {
           title: data.title,
           imageUrl: data.imageUrl,
-          headerImageUrl: data.headerImageUrl || '',
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,

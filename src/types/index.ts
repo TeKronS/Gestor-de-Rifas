@@ -51,7 +51,6 @@ export interface Raffle {
   id: string;
   title: string;
   imageUrl: string; 
-  headerImageUrl?: string; // Opcional: URL para la imagen de cabecera del correo
   ticketQuantity: 999 | 9999; // Predefined quantities
   price: number;
   minTicketsPerPurchase: number; // Minimum tickets a person can buy
@@ -89,7 +88,6 @@ export interface PrizeFormData {
 export interface RaffleFormData {
   title: string;
   imageUrl: string; 
-  headerImageUrl?: string;
   ticketQuantity: Raffle['ticketQuantity'];
   price: number;
   minTicketsPerPurchase: number;

@@ -206,17 +206,15 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         
         const ticketsFormatted = assignedTickets.map(ticket => `🎟️ **${ticket}**`).join('\n');
         
-        const headerLink = raffleDetails.headerImageUrl 
-          ? `Para ver la imagen de la rifa, haz clic aquí: ${raffleDetails.headerImageUrl}\n\n`
-          : '';
-
         const body = encodeURIComponent(
 `🎉 COMPRA APROBADA 🎉
 
 Hola ${paymentToConfirm.buyerName},
 
 Tu compra para la rifa "${raffleTitle}" ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!
-${headerLink}
+
+Para ver la imagen de la rifa, haz clic aquí: ${raffleDetails.imageUrl}
+
 ---
 
 **BOLETOS COMPRADOS:**
