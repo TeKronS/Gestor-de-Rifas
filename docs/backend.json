@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Raffle Admin Pro application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's username."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The user's full name."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "fullName"
+      ]
+    },
+    "Raffle": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Raffle",
+      "type": "object",
+      "description": "Represents a raffle event.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Raffle entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the raffle."
+        },
+        "ticketQuantity": {
+          "type": "number",
+          "description": "The number of tickets available for the raffle (999 or 9999)."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of a single ticket."
+        },
+        "closeDate": {
+          "type": "string",
+          "description": "The date and time when the raffle closes.",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Raffle)"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "ticketQuantity",
+        "price",
+        "userId"
+      ]
+    },
+    "Prize": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Prize",
+      "type": "object",
+      "description": "Represents a prize in a raffle.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Prize entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the prize (e.g., 'Car', 'Cash')."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The brand of the prize (optional)."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model of the prize (optional)."
+        },
+        "serial": {
+          "type": "string",
+          "description": "The serial number of the prize (optional)."
+        },
+        "raffleId": {
+          "type": "string",
+          "description": "Reference to Raffle. (Relationship: Raffle 1:N Prize)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "raffleId"
+      ]
+    },
+    "Ticket": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Ticket",
+      "type": "object",
+      "description": "Represents a ticket in a raffle.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Ticket entity."
+        },
+        "ticketNumber": {
+          "type": "string",
+          "description": "The unique number of the ticket."
+        },
+        "raffleId": {
+          "type": "string",
+          "description": "Reference to Raffle. (Relationship: Raffle 1:N Ticket)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Ticket)"
+        },
+        "paymentId": {
+          "type": "string",
+          "description": "Reference to Payment. (Relationship: Payment 1:N Ticket)"
+        }
+      },
+      "required": [
+        "id",
+        "ticketNumber",
+        "raffleId",
+        "userId",
+        "paymentId"
+      ]
+    },
+    "Payment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Payment",
+      "type": "object",
+      "description": "Represents a payment made for a raffle ticket.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Payment entity."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount paid for the ticket."
+        },
+        "paymentDate": {
+          "type": "string",
+          "description": "The date and time when the payment was made.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the payment (e.g., 'pending', 'confirmed', 'invalid date', 'invalid amount', 'null reference', 'late purchase')."
+        }
+      },
+      "required": [
+        "id",
+        "amount",
+        "paymentDate",
+        "status"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user data. Path-based ownership ensures only the user can access their own data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/raffles/{raffleId}",
+        "definition": {
+          "entityName": "Raffle",
+          "schema": {
+            "$ref": "#/backend/entities/Raffle"
+          },
+          "description": "Stores raffle data owned by a specific user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who created the raffle."
+            },
+            {
+              "name": "raffleId",
+              "description": "The unique identifier of the raffle."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/raffles/{raffleId}/prizes/{prizeId}",
+        "definition": {
+          "entityName": "Prize",
+          "schema": {
+            "$ref": "#/backend/entities/Prize"
+          },
+          "description": "Stores prizes associated with a specific raffle.  Includes denormalized 'userId' and 'raffleId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who created the raffle."
+            },
+            {
+              "name": "raffleId",
+              "description": "The unique identifier of the raffle."
+            },
+            {
+              "name": "prizeId",
+              "description": "The unique identifier of the prize."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/raffles/{raffleId}/tickets/{ticketId}",
+        "definition": {
+          "entityName": "Ticket",
+          "schema": {
+            "$ref": "#/backend/entities/Ticket"
+          },
+          "description": "Stores tickets associated with a specific raffle. Includes denormalized 'userId' and 'raffleId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who created the raffle."
+            },
+            {
+              "name": "raffleId",
+              "description": "The unique identifier of the raffle."
+            },
+            {
+              "name": "ticketId",
+              "description": "The unique identifier of the ticket."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/payments/{paymentId}",
+        "definition": {
+          "entityName": "Payment",
+          "schema": {
+            "$ref": "#/backend/entities/Payment"
+          },
+          "description": "Stores payment data. This collection does not depend on user ownership.",
+          "params": [
+            {
+              "name": "paymentId",
+              "description": "The unique identifier of the payment."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the 'Raffle Admin Pro' application, focusing on user authentication, raffle management, and related data. The structure prioritizes Authorization Independence by leveraging path-based ownership for user-related data and avoids using `get()` calls in security rules. Segregation ensures each collection has a homogeneous security posture. The data model enforces radical consistency with semantic naming conventions and explicit state modeling.\n\nSpecifically, user data is stored under `/users/{userId}`. Raffles are also stored under `/users/{userId}/raffles/{raffleId}` establishing clear ownership.  Prizes are nested under raffles as `/users/{userId}/raffles/{raffleId}/prizes/{prizeId}`. Tickets are stored under `/users/{userId}/raffles/{raffleId}/tickets/{ticketId}`, which links back to both the `User` and `Raffle`. Payments are stored in a top-level collection `/payments/{paymentId}` because payments are not strictly owned by a user; several users might purchase tickets for a single raffle using different payments.  The `userId` and `raffleId` are included on the tickets documents for query purposes. \n\nThis design supports the application's core features including user authentication, raffle management, and display, while adhering to security best practices.  Queries for raffles, prizes, and tickets associated with a user will be efficient due to the hierarchical structure.  Storing payments outside user-specific collections facilitates more flexible management of payments across multiple users and raffles."
+  }
+}
