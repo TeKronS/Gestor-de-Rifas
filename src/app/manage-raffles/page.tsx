@@ -66,7 +66,7 @@ export default function ManageRafflesPage() {
       <ProtectedRoute>
         <div className="space-y-6">
           <div className="flex justify-between items-center">
-             <h1 className="text-3xl font-bold text-primary">Gestionar Rifas</h1>
+             <h1 className="text-3xl font-bold text-primary">Gestor de Rifas</h1>
              <Button variant="outline" asChild>
                 <Link href="/">
                   <ArrowLeft className="mr-2 h-4 w-4" />
@@ -102,7 +102,7 @@ export default function ManageRafflesPage() {
     <ProtectedRoute>
       <div className="space-y-8">
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-          <h1 className="text-3xl font-bold text-primary">Gestionar Rifas</h1>
+          <h1 className="text-3xl font-bold text-primary">Gestor de Rifas</h1>
           <Button variant="outline" asChild>
             <Link href="/">
               <ArrowLeft className="mr-2 h-4 w-4" />
