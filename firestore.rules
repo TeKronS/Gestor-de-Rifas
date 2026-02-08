@@ -30,7 +30,7 @@ service cloud.firestore {
     match /Usuarios/{userId} {
       allow get: if isOwner(userId);
       allow list: if false; 
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow create: if isOwner(userId);
       allow update: if isOwner(userId);
       allow delete: if false; // Users shouldn't delete their own accounts through the app.
     }
