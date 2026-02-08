@@ -5,7 +5,6 @@ import type { User } from '@/types';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { 
-  getAuth, 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
   signOut, 
@@ -13,8 +12,10 @@ import {
   setPersistence, // Importar setPersistence
   browserSessionPersistence // Importar browserSessionPersistence
 } from 'firebase/auth';
-import { app, db } from '@/lib/firebase'; 
+import { initializeFirebase } from '@/firebase'; 
 import { doc, updateDoc, serverTimestamp, collection, query, where, getDocs, runTransaction, type FirestoreError, setDoc, getDoc } from 'firebase/firestore';
+
+const { auth, firestore: db } = initializeFirebase();
 
 interface AuthContextType {
   user: User | null;
@@ -31,8 +32,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const auth = getAuth(app); 
-
+  
   const fetchUserAppData = async (firebaseUser: FirebaseUser) => {
     const q = query(collection(db, "Usuarios"), where("userID", "==", firebaseUser.uid));
     const querySnapshot = await getDocs(q);
@@ -58,7 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoading(false);
     });
     return () => unsubscribe();
-  }, [auth]);
+  }, []);
 
   const login = async (email: string, password?: string): Promise<void> => {
     console.log("[AuthContext] Attempting login for email:", email);

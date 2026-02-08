@@ -20,7 +20,9 @@ import type { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { initializeFirebase } from '@/firebase';
+
+const { firestore: db } = initializeFirebase();
 
 interface ManagePaymentsProps {
   raffleId: string;

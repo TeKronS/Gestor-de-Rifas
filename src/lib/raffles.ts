@@ -1,7 +1,7 @@
 
 import type { Raffle, Prize, Ticket, RaffleFormData, Winner, WinnerFormData, RawPendingPublicPaymentEntry, PaymentSummary, User, VerificationInfo } from '@/types';
 import type { Payment, PaymentStatus } from '@/services/payment';
-import { db } from '@/lib/firebase';
+import { initializeFirebase } from '@/firebase';
 import { 
   collection, 
   getDocs, 
@@ -19,6 +19,8 @@ import {
   deleteField,
   runTransaction,
 } from 'firebase/firestore';
+
+const { firestore: db } = initializeFirebase();
 
 export async function getRaffles(): Promise<Raffle[]> {
   try {

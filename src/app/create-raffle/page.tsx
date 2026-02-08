@@ -10,9 +10,11 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
-import { db } from '@/lib/firebase';
+import { initializeFirebase } from '@/firebase';
 import { collection, doc, runTransaction, serverTimestamp, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid'; // For prize IDs
+
+const { firestore: db } = initializeFirebase();
 
 // Helper function to format ticket numbers with leading zeros
 function formatTicketNumber(number: number, totalTickets: 999 | 9999): string {

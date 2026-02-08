@@ -21,8 +21,10 @@ import type { Raffle, Prize } from '@/types';
 import { winnerFormSchema, type WinnerFormData } from '@/types';
 import { getRaffles } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
-import { db } from '@/lib/firebase';
+import { initializeFirebase } from '@/firebase';
 import { collection, doc, runTransaction, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
+
+const { firestore: db } = initializeFirebase();
 
 export default function AddWinnersPage() {
   const { toast } = useToast();
