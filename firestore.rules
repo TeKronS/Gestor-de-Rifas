@@ -4,16 +4,16 @@
  * This ensures that users can only access and manage their own information, providing strong
  * data privacy and isolation by default.
  *
- * Data Structure: The data is hierarchically organized under the /users/{userId} path. A user's
- * raffles are stored in a subcollection (/users/{userId}/raffles/{raffleId}), and each raffle
+ * Data Structure: The data is hierarchically organized under the /Usuarios/{userId} path. A user's
+ * raffles are stored in a subcollection (/Usuarios/{userId}/raffles/{raffleId}), and each raffle
  * contains its own subcollections for prizes and tickets. This structure makes ownership
  * explicit in the path, simplifying security rules. A top-level /payments collection exists,
  * but it is currently locked down due to an ambiguous ownership model.
  *
  * Key Security Decisions:
- * - User Isolation: All reads and writes to a user's data tree (/users/{userId}/**) are
+ * - User Isolation: All reads and writes to a user's data tree (/Usuarios/{userId}/**) are
  *   restricted to the authenticated owner of that tree.
- * - No User Listing: It is not possible to list documents in the top-level /users collection,
+ * - No User Listing: It is not possible to list documents in the top-level /Usuarios collection,
  *   preventing enumeration of all application users.
  * - Locked Payments Collection: The /payments collection is completely locked down (denies all
  *   reads and writes) because the Payment entity schema lacks an ownership field (e.g., a
@@ -22,7 +22,7 @@
  * - Denormalization for Authorization: The rules rely on the path-based ownership structure,
  *   which is a form of denormalization. This completely avoids slow and costly `get()` or
  *   `exists()` calls to other documents for authorization checks.
- * - Structural Segregation: User-private data is strictly segregated under the /users/{userId}
+ * - Structural Segregation: User-private data is strictly segregated under the /Usuarios/{userId}
  *   path, ensuring that queries for private data are inherently secure and performant.
  */
 rules_version = '2';
@@ -62,14 +62,14 @@ service cloud.firestore {
 
     /**
      * @description Controls access to a user's own profile document.
-     * @path /users/{userId}
+     * @path /Usuarios/{userId}
      * @allow (create) An authenticated user creating their own user document. auth.uid must match {userId}.
      * @allow (get, update, delete) The authenticated owner accessing or modifying their own document.
      * @deny (create) A user trying to create a profile document for another user (e.g., auth.uid != {userId}).
      * @deny (get, list) Any user trying to read another user's profile.
      * @principle Restricts access to a user's own data tree and enforces self-creation of profiles.
      */
-    match /users/{userId} {
+    match /Usuarios/{userId} {
       allow get: if isOwner(userId);
       allow list: if false; // Disallow listing all users for security.
       allow create: if isOwner(userId) && hasValidUserIdOnCreate(userId);
@@ -96,7 +96,7 @@ service cloud.firestore {
 
       /**
        * @description Controls access to raffles owned by a specific user.
-       * @path /users/{userId}/raffles/{raffleId}
+       * @path /Usuarios/{userId}/raffles/{raffleId}
        * @allow (create) The user creating a raffle under their own profile.
        * @allow (get, list, update, delete) The user managing their own raffles.
        * @deny (any) Any user attempting to access or modify another user's raffles.
@@ -128,7 +128,7 @@ service cloud.firestore {
 
         /**
          * @description Controls access to prizes within a specific raffle.
-         * @path /users/{userId}/raffles/{raffleId}/prizes/{prizeId}
+         * @path /Usuarios/{userId}/raffles/{raffleId}/prizes/{prizeId}
          * @allow (any) The raffle owner managing prizes for their own raffle.
          * @deny (any) Any other user trying to access or modify prizes.
          * @principle Inherits ownership from the parent user path.
@@ -160,7 +160,7 @@ service cloud.firestore {
 
         /**
          * @description Controls access to tickets within a specific raffle.
-         * @path /users/{userId}/raffles/{raffleId}/tickets/{ticketId}
+         * @path /Usuarios/{userId}/raffles/{raffleId}/tickets/{ticketId}
          * @allow (any) The raffle owner managing tickets for their own raffle.
          * @deny (any) Any other user trying to access or modify tickets.
          * @principle Inherits ownership from the parent user path and validates relational integrity.
