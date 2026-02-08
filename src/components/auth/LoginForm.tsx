@@ -44,7 +44,7 @@ export default function LoginForm() {
       let errorMessage = "Ocurrió un problema al intentar iniciar sesión. Por favor, inténtelo de nuevo.";
 
       if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
-        errorMessage = "El email o la contraseña son incorrectos. Por favor, verifique sus credenciales.";
+        errorMessage = "Credenciales incorrectas. Si este es un proyecto nuevo, debe crear un usuario en la consola de Firebase (en Authentication) antes de poder iniciar sesión.";
       }
       
       setError("root.serverError", { type: "manual", message: errorMessage });
