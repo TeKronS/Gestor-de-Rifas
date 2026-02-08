@@ -1,216 +1,92 @@
-/**
- * Core Philosophy: This ruleset enforces a strict user-ownership model. All core application
- * data, including raffles, prizes, and tickets, is nested within a user-specific data tree.
- * This ensures that users can only access and manage their own information, providing strong
- * data privacy and isolation by default.
- *
- * Data Structure: The data is hierarchically organized under the /Usuarios/{userId} path. A user's
- * raffles are stored in a subcollection (/Usuarios/{userId}/raffles/{raffleId}), and each raffle
- * contains its own subcollections for prizes and tickets. This structure makes ownership
- * explicit in the path, simplifying security rules. A top-level /payments collection exists,
- * but it is currently locked down due to an ambiguous ownership model.
- *
- * Key Security Decisions:
- * - User Isolation: All reads and writes to a user's data tree (/Usuarios/{userId}/**) are
- *   restricted to the authenticated owner of that tree.
- * - No User Listing: It is not possible to list documents in the top-level /Usuarios collection,
- *   preventing enumeration of all application users.
- * - Locked Payments Collection: The /payments collection is completely locked down (denies all
- *   reads and writes) because the Payment entity schema lacks an ownership field (e.g., a
- *   `creatorId` or `buyerId`). Without this field, it's impossible to write a secure rule to
- *   authorize access, so we default to the most secure posture.
- * - Denormalization for Authorization: The rules rely on the path-based ownership structure,
- *   which is a form of denormalization. This completely avoids slow and costly `get()` or
- *   `exists()` calls to other documents for authorization checks.
- * - Structural Segregation: User-private data is strictly segregated under the /Usuarios/{userId}
- *   path, ensuring that queries for private data are inherently secure and performant.
- */
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ------------------------------------------------------------------------
     // Helper Functions
     // ------------------------------------------------------------------------
-
-    /**
-     * Checks if the user is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * Checks if the currently authenticated user's UID matches the provided userId.
-     * This is the primary function for enforcing document and path ownership.
-     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
-    /**
-     * Checks for ownership on an existing document. Used for update and delete
-     * operations to prevent acting on non-existent data.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+    
+    function getRaffle(raffleId) {
+      return get(/databases/$(database)/documents/Rifas/$(raffleId));
+    }
+    
+    function isRaffleOwner(raffleId) {
+        let raffle = getRaffle(raffleId);
+        return raffle.data.userId == request.auth.uid;
     }
 
     // ------------------------------------------------------------------------
-    // User Profile Rules
+    // User Profile Rules (/Usuarios/{userId})
     // ------------------------------------------------------------------------
-
-    /**
-     * @description Controls access to a user's own profile document.
-     * @path /Usuarios/{userId}
-     * @allow (create) An authenticated user creating their own user document. auth.uid must match {userId}.
-     * @allow (get, update, delete) The authenticated owner accessing or modifying their own document.
-     * @deny (create) A user trying to create a profile document for another user (e.g., auth.uid != {userId}).
-     * @deny (get, list) Any user trying to read another user's profile.
-     * @principle Restricts access to a user's own data tree and enforces self-creation of profiles.
-     */
     match /Usuarios/{userId} {
       allow get: if isOwner(userId);
-      allow list: if false; // Disallow listing all users for security.
-      allow create: if isOwner(userId) && hasValidUserIdOnCreate(userId);
-      allow update: if isExistingOwner(userId) && hasImmutableUserId();
-      allow delete: if isExistingOwner(userId);
-
-      /**
-       * Validates that the `id` field in a new User document matches the document's ID in the path.
-       */
-      function hasValidUserIdOnCreate(userId) {
-        return request.resource.data.id == userId;
-      }
-
-      /**
-       * Ensures the `id` field of a User document cannot be changed after creation.
-       */
-      function hasImmutableUserId() {
-        return request.resource.data.id == resource.data.id;
-      }
-
-      // ----------------------------------------------------------------------
-      // Raffle Rules (Nested under User)
-      // ----------------------------------------------------------------------
-
-      /**
-       * @description Controls access to raffles owned by a specific user.
-       * @path /Usuarios/{userId}/raffles/{raffleId}
-       * @allow (create) The user creating a raffle under their own profile.
-       * @allow (get, list, update, delete) The user managing their own raffles.
-       * @deny (any) Any user attempting to access or modify another user's raffles.
-       * @principle Enforces strict ownership for all operations based on the path.
-       */
-      match /raffles/{raffleId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId) && hasValidRaffleOwner(userId);
-        allow update: if isExistingOwner(userId) && hasImmutableRaffleOwner();
-        allow delete: if isExistingOwner(userId);
-
-        /**
-         * Ensures the new raffle document correctly references the owner's userId.
-         */
-        function hasValidRaffleOwner(userId) {
-          return request.resource.data.userId == userId;
-        }
-
-        /**
-         * Ensures the ownership link (userId) on a raffle cannot be changed.
-         */
-        function hasImmutableRaffleOwner() {
-          return request.resource.data.userId == resource.data.userId;
-        }
-
-        // --------------------------------------------------------------------
-        // Prize Rules (Nested under Raffle)
-        // --------------------------------------------------------------------
-
-        /**
-         * @description Controls access to prizes within a specific raffle.
-         * @path /Usuarios/{userId}/raffles/{raffleId}/prizes/{prizeId}
-         * @allow (any) The raffle owner managing prizes for their own raffle.
-         * @deny (any) Any other user trying to access or modify prizes.
-         * @principle Inherits ownership from the parent user path.
-         */
-        match /prizes/{prizeId} {
-          allow get, list: if isOwner(userId);
-          allow create: if isOwner(userId) && hasValidPrizeLink(raffleId);
-          allow update: if isExistingOwner(userId) && hasImmutablePrizeLink();
-          allow delete: if isExistingOwner(userId);
-
-          /**
-           * Ensures a new prize document is correctly linked to its parent raffle.
-           */
-          function hasValidPrizeLink(raffleId) {
-            return request.resource.data.raffleId == raffleId;
-          }
-
-          /**
-           * Ensures the link to the parent raffle (raffleId) cannot be changed.
-           */
-          function hasImmutablePrizeLink() {
-            return request.resource.data.raffleId == resource.data.raffleId;
-          }
-        }
-
-        // --------------------------------------------------------------------
-        // Ticket Rules (Nested under Raffle)
-        // --------------------------------------------------------------------
-
-        /**
-         * @description Controls access to tickets within a specific raffle.
-         * @path /Usuarios/{userId}/raffles/{raffleId}/tickets/{ticketId}
-         * @allow (any) The raffle owner managing tickets for their own raffle.
-         * @deny (any) Any other user trying to access or modify tickets.
-         * @principle Inherits ownership from the parent user path and validates relational integrity.
-         */
-        match /tickets/{ticketId} {
-          allow get, list: if isOwner(userId);
-          allow create: if isOwner(userId) && hasValidTicketLinks(userId, raffleId);
-          allow update: if isExistingOwner(userId) && hasImmutableTicketLinks();
-          allow delete: if isExistingOwner(userId);
-
-          /**
-           * Ensures new ticket correctly links to both its owner and parent raffle.
-           */
-          function hasValidTicketLinks(userId, raffleId) {
-            let data = request.resource.data;
-            return data.userId == userId && data.raffleId == raffleId;
-          }
-
-          /**
-           * Ensures the ownership (userId) and parent (raffleId) links on a ticket cannot be changed.
-           */
-          function hasImmutableTicketLinks() {
-            let newData = request.resource.data;
-            let oldData = resource.data;
-            return newData.userId == oldData.userId && newData.raffleId == oldData.raffleId;
-          }
-        }
-      }
+      allow list: if false; 
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId);
+      allow delete: if false; // Users shouldn't delete their own accounts through the app.
     }
 
     // ------------------------------------------------------------------------
-    // Payments Rules
+    // Raffles Rules (/Rifas/{raffleId})
     // ------------------------------------------------------------------------
+    match /Rifas/{raffleId} {
+      // Any signed-in user (admin) can see all raffles to manage them.
+      allow get, list: if isSignedIn();
 
-    /**
-     * @description Controls access to payment documents. Currently locked down.
-     * @path /payments/{paymentId}
-     * @allow (none) All operations are denied.
-     * @deny (any) Any user trying to read, list, or write payment data.
-     * @principle Defaults to the most secure posture (deny all) when an authorization model is unclear or insecure.
-     */
-    match /payments/{paymentId} {
-      // CRITICAL: The 'Payment' entity is missing an ownership field (like `creatorId` or `buyerId`).
-      // Without a way to link a payment to a user, it's impossible to write a secure rule.
-      // All access is denied until the data model is updated to include an owner reference.
-      allow get: if false; // TODO: Add owner validation once the schema is updated.
-      allow list: if false; // TODO: Add owner validation once the schema is updated.
-      allow create: if false; // TODO: Add owner validation once the schema is updated.
-      allow update: if false; // TODO: Add owner validation once the schema is updated.
-      allow delete: if false; // TODO: Add owner validation once the schema is updated.
+      // Only an authenticated user can create a raffle for themselves.
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      
+      // Only the owner of the raffle can update it. userId is immutable.
+      allow update: if isSignedIn() && isRaffleOwner(raffleId) && request.resource.data.userId == resource.data.userId;
+      
+      // Deletion is disallowed for data integrity.
+      allow delete: if false;
+
+      // ----------------------------------------------------------------------
+      // Pending Payments Subcollection Rules
+      // ----------------------------------------------------------------------
+      match /PagosPublicosPendientes/{paymentId} {
+        // Anyone can create a pending payment. This is for the public form.
+        allow create: if true;
+        
+        // Only the raffle owner can read, list, update (for locking), and delete (for processing) payments.
+        allow get, list, update, delete: if isSignedIn() && isRaffleOwner(raffleId);
+      }
+    }
+    
+    // ------------------------------------------------------------------------
+    // Winners Rules (/Ganadores/{winnerId})
+    // ------------------------------------------------------------------------
+    match /Ganadores/{winnerId} {
+      // Any signed-in user (admin) can see the list of all winners.
+      allow get, list: if isSignedIn();
+      
+      // A winner can only be created by the owner of the associated raffle.
+      allow create: if isSignedIn() && isRaffleOwner(request.resource.data.raffleId);
+      
+      // A winner can only be updated by the owner of the associated raffle.
+      // The link to the raffle is immutable.
+      allow update: if isSignedIn() && isRaffleOwner(resource.data.raffleId) && request.resource.data.raffleId == resource.data.raffleId;
+      
+      // A winner can be deleted only by the owner of the associated raffle.
+      allow delete: if isSignedIn() && isRaffleOwner(resource.data.raffleId);
+    }
+    
+    // ------------------------------------------------------------------------
+    // Counters Rules (/counters/{counterId})
+    // ------------------------------------------------------------------------
+    match /counters/{counterId} {
+        // Any signed-in user needs to be able to read and write counters inside a transaction.
+        allow read, write: if isSignedIn();
     }
   }
 }

@@ -13,6 +13,7 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import { initializeFirebase } from '@/firebase';
 import { collection, doc, runTransaction, serverTimestamp, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid'; // For prize IDs
+import { useAuth } from '@/contexts/AuthContext';
 
 const { firestore: db } = initializeFirebase();
 
@@ -36,9 +37,21 @@ export default function CreateRafflePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { user } = useAuth();
 
   const handleSubmit = async (data: RaffleFormData) => {
     setIsLoading(true);
+
+    if (!user) {
+      toast({
+        title: "Error de Autenticación",
+        description: "Debe iniciar sesión para crear una rifa.",
+        variant: "destructive",
+      });
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const counterRef = doc(db, "counters", "rafflesCounter");
       await runTransaction(db, async (transaction) => {
@@ -77,12 +90,13 @@ export default function CreateRafflePage() {
         };
 
         const raffleToCreate = {
+          userId: user.id, // Add the user's ID for ownership
           title: data.title,
           imageUrl: data.imageUrl,
           ticketQuantity: data.ticketQuantity,
           price: data.price,
           minTicketsPerPurchase: data.minTicketsPerPurchase,
-          maxTicketsPerPurchase: data.maxTicketsPerPurchase, // Save the new field
+          maxTicketsPerPurchase: data.maxTicketsPerPurchase, 
           closeDate: data.closeDate || null,
           prizes: prizesForFirestore,
           status: data.status,
