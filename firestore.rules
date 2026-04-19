@@ -72,18 +72,18 @@ service cloud.firestore {
                                                                 allow create: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
                                                                       
                                                                             // CRITICAL: A user must read their own doc for the app to get the role.
-                                                                                  // An admin must read any user's doc.
-                                                                                        // This rule is self-contained and avoids recursive function calls.
-                                                                                              allow get: if isOwner(userId) || (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
+                                                                            // This rule is non-recursive and allows the helper functions (isAdmin, isEmployee) to work.
+                                                                            // Admin access to OTHER user docs is handled by the `list` rule.
+                                                                            allow get: if isOwner(userId);
                                                                                                     
-                                                                                                          allow list: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
-                                                                                                                
-                                                                                                                      // An admin can update any profile. A user can update their own profile but cannot change their own role.
-                                                                                                                            allow update: if 
-                                                                                                                                    (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
-                                                                                                                                            (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
+                                                                            allow list: if isAdmin();
+                                                                                  
+                                                                            // An admin can update any profile. A user can update their own profile but cannot change their own role.
+                                                                            allow update: if 
+                                                                                    isAdmin() || 
+                                                                                            (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
                                                                                                                                                     
-                                                                                                                                                          allow delete: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                            allow delete: if isAdmin();
                                                   }
 
                                                       // --- Collection: Ganadores ---
