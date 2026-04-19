@@ -2,8 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, type ElementType } from 'react';
-import type { PaymentStatus } from '@/services/payment'; 
-import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo, Raffle } from '@/types';
+import type { RawPendingPublicPaymentEntry, Payment, User, VerificationInfo, Raffle, PaymentStatus } from '@/types';
 import { getPaymentsForRaffle, processPendingPayment, rejectPendingPayment, setPendingPaymentVerificationStatus, revertConfirmedPayment, isReferenceNumberUnique, getRaffleById } from '@/lib/raffles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,16 +12,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock, Ticket as TicketIcon, Search } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, FileWarning, HelpCircle, DollarSign, CalendarDays, Hash, User as UserIcon, XCircle, Ban, ShoppingCart, Copy, UserCircle2, Fingerprint, Phone, Mail, Undo2, ListChecks, Inbox, Lock, Unlock, Ticket as TicketIcon, Search, Landmark } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
-
-const { firestore: db } = initializeFirebase();
+import { db } from '@/lib/firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface ManagePaymentsProps {
   raffleId: string;
@@ -61,6 +60,18 @@ const rejectionReasonOptions: { value: PaymentStatus; label: string }[] = [
   { value: 'null_reference', label: 'Referencia no encontrada o inválida' },
   { value: 'rejected', label: "Otro motivo (Rechazo Genérico)" },
 ];
+
+/**
+ * Generates and opens a GMail compose URL in a new tab.
+ * @param to The recipient's email address.
+ * @param subject The email subject.
+ * @param body The email body.
+ */
+const openGmailCompose = (to: string, subject: string, body: string) => {
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+};
+
 
 export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
   const [allPayments, setAllPayments] = useState<Payment[]>([]); // For processed payments (confirmed, rejected, etc.)
@@ -121,9 +132,15 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
         }));
         setPublicPendingEntries(entries);
         setIsLoading(false);
-      }, (error) => {
-        console.error(`Error listening to pending public payments for raffle ${raffleId}:`, error);
-        toast({ title: "Error en Tiempo Real", description: "No se pudo conectar para recibir actualizaciones de pagos.", variant: "destructive" });
+      }, async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: `Rifas/${raffleId}/PagosPublicosPendientes`,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+
+        console.error(`Error listening to pending public payments for raffle ${raffleId}:`, serverError);
+        toast({ title: "Error de Permisos", description: "No se pudo conectar para recibir actualizaciones de pagos.", variant: "destructive" });
         setIsLoading(false);
       });
 
@@ -176,7 +193,6 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
     try {
         await rejectPendingPayment(raffleId, paymentToModifyId, selectedRejectionReason, adminUser);
         toast({ title: "Pago Pendiente Actualizado", description: `El pago ${paymentToModifyId} ha sido marcado como rechazado.`});
-      // Real-time listener will handle the UI update automatically
     } catch (error) {
        console.error("Error al rechazar pago:", error);
        toast({ title: "Error", description: "No se pudo procesar el rechazo del pago.", variant: "destructive" });
@@ -204,41 +220,13 @@ export default function ManagePayments({ raffleId }: ManagePaymentsProps) {
       
       if (paymentToConfirm.buyerEmail) {
         const raffleTitle = raffleDetails.title || 'Nuestra Rifa';
-        const subject = encodeURIComponent(`[GanaconlosJ] Compra Aprobada - Rifa "${raffleTitle}"`);
+        const subject = `[GanaconlosJ] Compra Aprobada - Rifa "${raffleTitle}"`;
         
         const ticketsFormatted = assignedTickets.map(ticket => `🎟️ **${ticket}**`).join('\n');
         
-        const body = encodeURIComponent(
-`🎉 COMPRA APROBADA 🎉
-
-Hola ${paymentToConfirm.buyerName},
-
-Tu compra para la rifa "${raffleTitle}" ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!
-
-Para ver la imagen de la rifa, haz clic aquí: ${raffleDetails.imageUrl}
-
----
-
-**BOLETOS COMPRADOS:**
-${ticketsFormatted}
-
----
-
-Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el día del sorteo te contactaremos para darte la buena noticia.
-
-¡Mucha suerte!
-`
-        );
-
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-
-        if (isMobile) {
-          const mailtoUrl = `mailto:${paymentToConfirm.buyerEmail}?subject=${subject}&body=${body}`;
-          window.location.href = mailtoUrl;
-        } else {
-          const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${paymentToConfirm.buyerEmail}&su=${subject}&body=${body}`;
-          window.open(gmailUrl, '_blank');
-        }
+        const body = `🎉 COMPRA APROBADA 🎉\n\nHola ${paymentToConfirm.buyerName},\n\nTu compra para la rifa "${raffleTitle}" ha sido revisada y verificada por nuestro equipo. ¡Muchas gracias por participar!\n\n---\n\n**BOLETOS COMPRADOS:**\n${ticketsFormatted}\n\n---\n\nGracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el día del sorteo te contactaremos para darte la buena noticia.\n\n¡Mucha suerte!`;
+        
+        openGmailCompose(paymentToConfirm.buyerEmail, subject, body);
       }
 
     } catch(error) {
@@ -261,7 +249,6 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
         try {
             await revertConfirmedPayment(raffleId, paymentToUnconfirm.paymentId, adminUser);
             toast({ title: "Éxito", description: `La confirmación del pago ha sido revertida.` });
-            // This will trigger a re-fetch because the component re-renders after state change
             fetchProcessedPayments(selectedMainFilter as PaymentStatus); 
         } catch (error) {
             console.error("Error reverting payment:", error);
@@ -371,6 +358,24 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                     </div>
                     <span className="font-semibold">{pending.paymentMethod}</span>
                 </div>
+                {pending.issuingBank && (
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                        <div className="flex items-center">
+                            <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>B. Emisor:</span>
+                        </div>
+                        <span className="font-semibold">{pending.issuingBank}</span>
+                    </div>
+                )}
+                {pending.receivingBank && (
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                        <div className="flex items-center">
+                            <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <span>B. Receptor:</span>
+                        </div>
+                        <span className="font-semibold">{pending.receivingBank}</span>
+                    </div>
+                )}
                 <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="flex items-center">
                         <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -495,7 +500,7 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                                 <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
                                 <span>Fecha Pago:</span>
                             </div>
-                            <span className="font-semibold">{format(new Date(payment.paymentDate), "PPP p", { locale: es })}</span>
+                            <span className="font-semibold">{format(payment.paymentDate, "PPP p", { locale: es })}</span>
                         </div>
                         {payment.buyerPhoneNumber && 
                           <div className="flex flex-wrap items-baseline gap-x-2">
@@ -555,6 +560,8 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
               <TableHead className="text-center"><ShoppingCart className="h-4 w-4 inline mr-1"/>Cant. Tickets</TableHead>
               <TableHead className="text-center"><CalendarDays className="h-4 w-4 inline mr-1"/>Fecha Pago</TableHead>
               <TableHead className="text-center"><UserIcon className="h-4 w-4 inline mr-1"/>Referencia</TableHead>
+              <TableHead className="text-center"><Landmark className="h-4 w-4 inline mr-1"/>B. Emisor</TableHead>
+              <TableHead className="text-center"><Landmark className="h-4 w-4 inline mr-1"/>B. Receptor</TableHead>
               <TableHead className="text-center">Estado Actual</TableHead>
             </TableRow>
           </TableHeader>
@@ -572,8 +579,10 @@ Gracias por tu compra. ¡Guarda este correo! Si eres el afortunado ganador, el d
                 <TableCell className="text-center">{payment.buyerEmail || 'N/A'}</TableCell>
                 <TableCell className="text-center">{payment.amount.toFixed(2)} Bs.</TableCell>
                 <TableCell className="text-center">{payment.ticketQuantity || 'N/A'}</TableCell>
-                <TableCell className="text-center">{format(new Date(payment.paymentDate), "dd/MM/yyyy p", { locale: es })}</TableCell>
+                <TableCell className="text-center">{format(payment.paymentDate, "dd/MM/yyyy p", { locale: es })}</TableCell>
                 <TableCell className="text-center">{payment.referenceNumber || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.issuingBank || 'N/A'}</TableCell>
+                <TableCell className="text-center">{payment.receivingBank || 'N/A'}</TableCell>
                 <TableCell className="text-center">
                   <Badge 
                     variant={paymentStatusConfig[payment.status]?.variant || "default"} 

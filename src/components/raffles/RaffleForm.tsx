@@ -1,10 +1,9 @@
 
 "use client";
 
-import type React from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import React, { useState } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -12,46 +11,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight, CheckSquare } from 'lucide-react';
-import type { RaffleFormData, PrizeFormData } from '@/types';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight, CheckSquare, Upload, Banknote, Landmark, Gift } from 'lucide-react';
+import type { RaffleFormData } from '@/types';
+import { raffleFormSchema } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-
-const prizeSchema = z.object({
-  name: z.string().min(1, { message: 'El nombre del premio es obligatorio.' }),
-  brand: z.string().optional(),
-  model: z.string().optional(),
-  serial: z.string().optional(),
-});
-
-const raffleFormSchema = z.object({
-  title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
-  imageUrl: z.string().min(1, { message: "La URL de la imagen es obligatoria." }).url({ message: "Por favor ingrese una URL válida para la imagen." }),
-  ticketQuantity: z.union([
-    z.literal(999),
-    z.literal(9999),
-  ]),
-  price: z.coerce.number().min(1, { message: 'El precio por ticket debe ser al menos 1.' }),
-  minTicketsPerPurchase: z.coerce.number()
-    .int({ message: 'La cantidad mínima de tickets por compra debe ser un número entero.' })
-    .min(1, {message: 'La cantidad mínima de tickets por compra debe ser al menos 1.'}),
-  maxTicketsPerPurchase: z.coerce.number()
-    .int({ message: 'La cantidad máxima de tickets por compra debe ser un número entero.' })
-    .min(1, {message: 'La cantidad máxima de tickets por compra debe ser al menos 1.'}),
-  closeDate: z.date().optional(),
-  status: z.enum(['open', 'closed'], { required_error: 'Debe seleccionar un estado para la rifa.' }),
-  prizes: z.array(prizeSchema).min(1, { message: 'Debe agregar al menos un premio.' }),
-}).refine(data => data.maxTicketsPerPurchase >= data.minTicketsPerPurchase, {
-  message: "El máximo de tickets no puede ser menor que el mínimo.",
-  path: ["maxTicketsPerPurchase"],
-}).refine(data => data.maxTicketsPerPurchase <= data.ticketQuantity, {
-  message: "El máximo por compra no puede ser mayor al total de tickets.",
-  path: ["maxTicketsPerPurchase"],
-});
-
 
 interface RaffleFormProps {
   onSubmit: (data: RaffleFormData) => Promise<void>;
@@ -61,6 +27,9 @@ interface RaffleFormProps {
 
 export default function RaffleForm({ onSubmit, initialData, isLoading = false }: RaffleFormProps) {
   const { toast } = useToast();
+  const [imagePreview, setImagePreview] = useState<string | null>(initialData?.imageUrl || null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
   const form = useForm<RaffleFormData>({
     resolver: zodResolver(raffleFormSchema),
     defaultValues: initialData || {
@@ -69,9 +38,11 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
       ticketQuantity: 999,
       price: 1, 
       minTicketsPerPurchase: 1,
-      maxTicketsPerPurchase: 100, // Default value for max tickets
+      maxTicketsPerPurchase: 100, 
       status: 'open',
-      prizes: [{ name: '', brand: '', model: '', serial: '' }],
+      prizes: [{ name: '', brand: '', model: '', serial: '', cost: 0 }],
+      conalotFeePercentage: 7,
+      beneficencePercentage: 0,
     },
   });
 
@@ -80,8 +51,56 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     name: 'prizes',
   });
 
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    const MAX_IMAGE_SIZE_MB = 4;
+    const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+        form.setError("imageUrl", { type: "manual", message: `El archivo es demasiado grande. El máximo es ${MAX_IMAGE_SIZE_MB}MB.` });
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Simple compression by resizing if image is large
+            let { width, height } = img;
+            const MAX_DIMENSION = 1200; // Resize images to a max width/height of 1200px
+            if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+                if (width > height) {
+                    height = Math.round((height * MAX_DIMENSION) / width);
+                    width = MAX_DIMENSION;
+                } else {
+                    width = Math.round((width * MAX_DIMENSION) / height);
+                    height = MAX_DIMENSION;
+                }
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            ctx?.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL(file.type, 0.9); // 0.9 is JPEG/WebP quality
+
+            form.setValue('imageUrl', compressedDataUrl, { shouldValidate: true });
+            setImagePreview(compressedDataUrl);
+        };
+        img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+
   const handleFormSubmit = async (data: RaffleFormData) => {
-    // Validations are now fully handled by the Zod schema with refine.
     await onSubmit(data);
   };
 
@@ -117,18 +136,32 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
               name="imageUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>URL de la Imagen Principal de la Rifa *</FormLabel>
-                  <div className="relative">
-                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <FormControl>
-                      <Input 
-                        type="text" 
-                        placeholder="https://ejemplo.com/imagen-rifa.png" 
-                        {...field} 
-                        className="pl-10" 
+                  <FormLabel>Imagen Principal de la Rifa *</FormLabel>
+                  <FormControl>
+                    <div>
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={handleImageUpload} 
+                        accept="image/png, image/jpeg, image/webp" 
+                        className="hidden" 
                       />
-                    </FormControl>
-                  </div>
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full"
+                      >
+                        <Upload className="mr-2 h-4 w-4" />
+                        Seleccionar Imagen
+                      </Button>
+                    </div>
+                  </FormControl>
+                  {imagePreview && (
+                    <div className="mt-4 relative w-full aspect-video border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
+                      <img src={imagePreview} alt="Vista previa de la rifa" className="object-contain w-full h-full rounded-md" />
+                    </div>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -211,6 +244,41 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 )}
               />
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                    control={form.control}
+                    name="conalotFeePercentage"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>% Tarifa CONALOT</FormLabel>
+                        <div className="relative">
+                            <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <FormControl>
+                                <Input type="number" placeholder="Ej: 7" {...field} className="pl-10" min="0" max="100" step="0.01" />
+                            </FormControl>
+                        </div>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="beneficencePercentage"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>% Contribución Benéfica</FormLabel>
+                        <div className="relative">
+                            <Landmark className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <FormControl>
+                                <Input type="number" placeholder="Ej: 10" {...field} className="pl-10" min="0" max="100" step="0.01" />
+                            </FormControl>
+                        </div>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
@@ -228,7 +296,8 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="open">Abierta (Se pueden comprar tickets)</SelectItem>
-                        <SelectItem value="closed">Cerrada (No se pueden comprar tickets)</SelectItem>
+                        <SelectItem value="paused">En Pausa (Venta temporalmente detenida)</SelectItem>
+                        <SelectItem value="closed">Cerrada (Venta finalizada permanentemente)</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -241,7 +310,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 name="closeDate"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Fecha de Cierre (Opcional)</FormLabel>
+                    <FormLabel>Fecha de Cierre *</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
@@ -306,7 +375,23 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <FormField
+                      control={form.control}
+                      name={`prizes.${index}.cost`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Costo (Bs.) (Opcional)</FormLabel>
+                          <div className="relative">
+                            <Gift className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <FormControl>
+                              <Input type="number" placeholder="Ej: 350" {...field} className="pl-10" min="0" step="0.01"/>
+                            </FormControl>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <FormField
                       control={form.control}
                       name={`prizes.${index}.brand`}
@@ -363,7 +448,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                 variant="outline"
                 size="sm"
                 className="mt-4 border-accent text-accent hover:bg-accent/10 hover:text-accent"
-                onClick={() => append({ name: '', brand: '', model: '', serial: '' })}
+                onClick={() => append({ name: '', brand: '', model: '', serial: '', cost: 0 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Agregar Otro Premio

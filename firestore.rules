@@ -2,91 +2,109 @@
 rules_version = '2';
 
 service cloud.firestore {
-  match /databases/{database}/documents {
+    match /databases/{database}/documents {
 
-    // ------------------------------------------------------------------------
-    // Helper Functions
-    // ------------------------------------------------------------------------
-    function isSignedIn() {
-      return request.auth != null;
-    }
+          // --- Helper Functions ---
+              function isAuth() {
+                      return request.auth != null;
+              }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-    
-    function getRaffle(raffleId) {
-      return get(/databases/$(database)/documents/Rifas/$(raffleId));
-    }
-    
-    function isRaffleOwner(raffleId) {
-        let raffle = getRaffle(raffleId);
-        return raffle.data.userId == request.auth.uid;
-    }
+                  function isOwner(userId) {
+                          return isAuth() && request.auth.uid == userId;
+                  }
+                      
+                          function getUserData() {
+                                  // This can only be safely called if the rule allowing the get()
+                                        // does not recursively depend on this function's result.
+                                              return get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data;
+                          }
 
-    // ------------------------------------------------------------------------
-    // User Profile Rules (/Usuarios/{userId})
-    // ------------------------------------------------------------------------
-    match /Usuarios/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false; 
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if false; // Users shouldn't delete their own accounts through the app.
-    }
+                              function isAdmin() {
+                                      // Check for existence of the Rol field before accessing it
+                                            return isAuth() && 'Rol' in getUserData() && getUserData().Rol == 'admin';
+                              }
 
-    // ------------------------------------------------------------------------
-    // Raffles Rules (/Rifas/{raffleId})
-    // ------------------------------------------------------------------------
-    match /Rifas/{raffleId} {
-      // Any signed-in user (admin) can see all raffles to manage them.
-      allow get, list: if isSignedIn();
+                                  function isEmployeeOrAdmin() {
+                                          // A user is an employee or admin if they are authenticated and their role is either 'employee' or 'admin'.
+                                                return isAuth() && ('Rol' in getUserData() && (getUserData().Rol == 'employee' || getUserData().Rol == 'admin'));
+                                  }
 
-      // Only an authenticated user can create a raffle for themselves.
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      
-      // Only the owner of the raffle can update it. userId is immutable.
-      allow update: if isSignedIn() && isRaffleOwner(raffleId) && request.resource.data.userId == resource.data.userId;
-      
-      // Deletion is disallowed for data integrity.
-      allow delete: if false;
+                                      // --- Collection: Rifas ---
+                                          match /Rifas/{raffleId} {
+                                                  allow get, list: if true;
 
-      // ----------------------------------------------------------------------
-      // Pending Payments Subcollection Rules
-      // ----------------------------------------------------------------------
-      match /PagosPublicosPendientes/{paymentId} {
-        // Anyone can create a pending payment. This is for the public form.
-        allow create: if true;
-        
-        // Only the raffle owner can read, list, update (for locking), and delete (for processing) payments.
-        allow get, list, update, delete: if isSignedIn() && isRaffleOwner(raffleId);
-      }
+                                                        allow create, delete: if isAdmin();
+                                                              
+                                                                    allow update: if 
+                                                                            isAdmin() || (
+                                                                                        isEmployeeOrAdmin() &&
+                                                                                                  // Employees can only update fields related to ticket sales, not core raffle details.
+                                                                                                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ticketsSold', 'availableTicketNumbers', 'purchasedTicketNumbers', 'paymentSummary'])
+                                                                            );
+
+                                                                                  // Subcollection: Public Pending Payments
+                                                                                        match /PagosPublicosPendientes/{pagoPendienteId} {
+                                                                                                  allow create: if
+                                                                                                            request.resource.data.keys().hasAll(['buyerName', 'buyerId', 'buyerPhoneNumber', 'buyerEmail', 'amount', 'reference', 'issuingBank', 'receivingBank', 'paymentDate', 'paymentMethod', 'ticketQuantity', 'raffleTitle', 'clientSubmittedAt', 'status']) &&
+                                                                                                                      request.resource.data.buyerName is string && request.resource.data.buyerName.size() > 0 && request.resource.data.buyerName.size() < 100 &&
+                                                                                                                                request.resource.data.buyerId is string && request.resource.data.buyerId.size() > 0 &&
+                                                                                                                                          request.resource.data.buyerPhoneNumber is string && request.resource.data.buyerPhoneNumber.size() > 5 && request.resource.data.buyerPhoneNumber.size() < 25 &&
+                                                                                                                                                    request.resource.data.buyerEmail is string && request.resource.data.buyerEmail.matches('.+@.+\\..+') &&
+                                                                                                                                                              request.resource.data.amount is number && request.resource.data.amount > 0 &&
+                                                                                                                                                                        request.resource.data.reference is string && request.resource.data.reference.size() > 0 && request.resource.data.reference.size() < 50 &&
+                                                                                                                                                                                  request.resource.data.issuingBank is string && request.resource.data.issuingBank.size() > 0 && request.resource.data.issuingBank.size() < 100 &&
+                                                                                                                                                                                            request.resource.data.receivingBank is string && request.resource.data.receivingBank.size() > 0 && request.resource.data.receivingBank.size() < 100 &&
+                                                                                                                                                                                                      request.resource.data.paymentDate is string && request.resource.data.paymentDate.size() > 0 && 
+                                                                                                                                                                                                                request.resource.data.paymentMethod is string && request.resource.data.paymentMethod.size() > 0 && request.resource.data.paymentMethod.size() < 50 &&
+                                                                                                                                                                                                                          request.resource.data.ticketQuantity is number && request.resource.data.ticketQuantity > 0 &&
+                                                                                                                                                                                                                                    request.resource.data.raffleTitle is string && request.resource.data.raffleTitle.size() > 0 && request.resource.data.raffleTitle.size() < 150 &&
+                                                                                                                                                                                                                                              request.resource.data.clientSubmittedAt == request.time &&
+                                                                                                                                                                                                                                                        request.resource.data.status == 'pending' &&
+                                                                                                                                                                                                                                                                  !("beingVerifiedBy" in request.resource.data);
+
+                                                                                                                                                                                                                                  allow read, update, delete: if isEmployeeOrAdmin();
+                                                                                        }
+                                          }
+
+                                              // --- Collection: Usuarios ---
+                                                  match /Usuarios/{userId} {
+                                                          // Use inlined admin check to avoid recursion
+                                                                allow create: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                      
+                                                                            // CRITICAL: A user must read their own doc for the app to get the role.
+                                                                                  // An admin must read any user's doc.
+                                                                                        // This rule is self-contained and avoids recursive function calls.
+                                                                                              allow get: if isOwner(userId) || (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
+                                                                                                    
+                                                                                                          allow list: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                                                                
+                                                                                                                      // An admin can update any profile. A user can update their own profile but cannot change their own role.
+                                                                                                                            allow update: if 
+                                                                                                                                    (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
+                                                                                                                                            (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
+                                                                                                                                                    
+                                                                                                                                                          allow delete: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                  }
+
+                                                      // --- Collection: Ganadores ---
+                                                          match /Ganadores/{winnerId} {
+                                                                  allow get, list: if true;
+                                                                        allow write: if isAdmin(); // write = create, update, delete
+                                                          }
+
+                                                              // --- Collection: Contadores ---
+                                                                  match /counters/{counterDocId} {
+                                                                          allow read, write: if isAdmin();
+                                                                  }
+                                                                  
+                                                              // --- Collection: Auditoria ---
+                                                                  match /Auditoria/{auditId} {
+                                                                      // Allow any authenticated user to create a log for themselves.
+                                                                      // Prevent spoofing by forcing the userId to match the requester's UID.
+                                                                      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+                                                                      
+                                                                      // Deny all reads, updates, and deletes from the client to make logs immutable.
+                                                                      allow read, update, delete: if false;
+                                                                  }
     }
-    
-    // ------------------------------------------------------------------------
-    // Winners Rules (/Ganadores/{winnerId})
-    // ------------------------------------------------------------------------
-    match /Ganadores/{winnerId} {
-      // Any signed-in user (admin) can see the list of all winners.
-      allow get, list: if isSignedIn();
-      
-      // A winner can only be created by the owner of the associated raffle.
-      allow create: if isSignedIn() && isRaffleOwner(request.resource.data.raffleId);
-      
-      // A winner can only be updated by the owner of the associated raffle.
-      // The link to the raffle is immutable.
-      allow update: if isSignedIn() && isRaffleOwner(resource.data.raffleId) && request.resource.data.raffleId == resource.data.raffleId;
-      
-      // A winner can be deleted only by the owner of the associated raffle.
-      allow delete: if isSignedIn() && isRaffleOwner(resource.data.raffleId);
-    }
-    
-    // ------------------------------------------------------------------------
-    // Counters Rules (/counters/{counterId})
-    // ------------------------------------------------------------------------
-    match /counters/{counterId} {
-        // Any signed-in user needs to be able to read and write counters inside a transaction.
-        allow read, write: if isSignedIn();
-    }
-  }
 }

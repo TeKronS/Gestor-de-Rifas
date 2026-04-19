@@ -1,26 +1,30 @@
 
 "use client";
 
-import type { User } from '@/types';
+import type { User, CreateUserFormData } from '@/types';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { 
+  getAuth, 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
   signOut, 
   type User as FirebaseUser,
   setPersistence,
-  browserSessionPersistence 
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
 } from 'firebase/auth';
-import { initializeFirebase } from '@/firebase'; 
-import { doc, updateDoc, serverTimestamp, collection, query, where, getDocs, runTransaction, type FirestoreError, setDoc, getDoc } from 'firebase/firestore';
-
-const { auth, firestore: db } = initializeFirebase();
+import { initializeApp } from 'firebase/app';
+import { app, db, firebaseConfig } from '@/lib/firebase'; 
+import { doc, serverTimestamp, collection, setDoc, getDoc, addDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface AuthContextType {
   user: User | null;
   login: (email: string, password?: string) => Promise<void>;
   logout: () => Promise<void>;
+  createEmployee: (data: CreateUserFormData) => Promise<void>;
   isLoading: boolean;
 }
 
@@ -32,24 +36,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  
-  const fetchUserAppData = async (firebaseUser: FirebaseUser) => {
+  const auth = getAuth(app); 
+
+  const fetchUserAppData = async (firebaseUser: FirebaseUser): Promise<User> => {
     const userDocRef = doc(db, "Usuarios", firebaseUser.uid);
-    const userDocSnap = await getDoc(userDocRef);
-    if (userDocSnap.exists()) {
-      const userDoc = userDocSnap.data();
-      return {
-        id: firebaseUser.uid,
-        email: firebaseUser.email!,
-        name: userDoc.Nombre || firebaseUser.email!
-      };
+    
+    try {
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (userDocSnap.exists()) {
+        const userDoc = userDocSnap.data();
+        return {
+          id: firebaseUser.uid,
+          email: firebaseUser.email!,
+          name: userDoc.Nombre || userDoc.name || firebaseUser.email!,
+          cedula: userDoc.Cedula,
+          role: userDoc.Rol === 'admin' ? 'admin' : 'employee',
+        };
+      } else {
+         // This case might happen if user record exists in Auth but not Firestore.
+         // This could be due to a partial sign-up or data deletion.
+         // Secure default is to treat them as a non-privileged user.
+         console.warn(`User document for UID ${firebaseUser.uid} not found in Firestore. Defaulting to 'employee' role.`);
+         return { id: firebaseUser.uid, email: firebaseUser.email!, role: 'employee' };
+      }
+    } catch (error) {
+       // This will be triggered if security rules deny the read.
+       // The error is now re-thrown as a FirestorePermissionError
+       const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'get',
+       });
+       errorEmitter.emit('permission-error', permissionError);
+       console.error(`Permission denied fetching user document for ${firebaseUser.uid}. Defaulting to 'employee' role. Error:`, error);
+       // Secure default is to treat them as a non-privileged user.
+       return { id: firebaseUser.uid, email: firebaseUser.email!, role: 'employee' };
     }
-    // If doc doesn't exist yet, it will be created on first login.
-    return { id: firebaseUser.uid, email: firebaseUser.email! };
   };
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setIsLoading(true);
       if (firebaseUser) {
         const userData = await fetchUserAppData(firebaseUser);
         setUser(userData);
@@ -59,92 +87,143 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [auth]);
 
   const login = async (email: string, password?: string): Promise<void> => {
-    console.log("[AuthContext] Attempting login for email:", email);
     try {
       await setPersistence(auth, browserSessionPersistence);
-      console.log("[AuthContext] Session persistence set to 'SESSION'.");
-
       const userCredential = await signInWithEmailAndPassword(
         auth,
         email,
         password || ''
       );
       
-      console.log("[AuthContext] Login successful for email:", email);
+      const firebaseUser = userCredential.user;
 
-      if (userCredential.user) {
-        const authUserUid = userCredential.user.uid;
-        console.log('[AuthContext] Authenticated user UID:', authUserUid);
+      if (firebaseUser) {
+        // Fetch app-specific user data to get name and role for auditing
+        const appUser = await fetchUserAppData(firebaseUser);
 
-        const userData = await fetchUserAppData(userCredential.user);
-        setUser(userData);
-
-        const userDocRef = doc(db, 'Usuarios', authUserUid);
-        console.log(`[AuthContext] Preparing transaction for user document: ${userDocRef.path}`);
-        
-        await runTransaction(db, async (transaction) => {
-          const userDocSnap = await transaction.get(userDocRef);
-
-          if (userDocSnap.exists()) {
-            console.log(`[AuthContext] User document found. Updating 'Ultimo Ingreso'.`);
-            const currentData = userDocSnap.data();
-            let ultimoIngresoMap = currentData['Ultimo Ingreso'];
-
-            if (typeof ultimoIngresoMap === 'object' && ultimoIngresoMap !== null && !Array.isArray(ultimoIngresoMap)) {
-              const existingKeys = Object.keys(ultimoIngresoMap).filter(k => k.startsWith('id_'));
-              const existingIds = existingKeys.map(k => parseInt(k.substring(3), 10)).filter(n => !isNaN(n));
-              const nextIdNumber = existingIds.length > 0 ? Math.max(0, ...existingIds) + 1 : 1;
-              const newKey = `id_${nextIdNumber}`;
-              transaction.update(userDocRef, {
-                [`Ultimo Ingreso.${newKey}`]: serverTimestamp()
-              });
-            } else {
-              transaction.update(userDocRef, {
-                "Ultimo Ingreso": {
-                  "id_1": serverTimestamp()
-                }
-              });
+        // Log the login action to the audit trail
+        const auditPayload = {
+            action: 'user_login',
+            userId: appUser.id,
+            userName: appUser.name || appUser.email,
+            userRole: appUser.role,
+            timestamp: serverTimestamp(),
+            details: {
+                loginEmail: email
             }
-          } else {
-            console.log(`[AuthContext] User document not found. Creating new document for user ${authUserUid}.`);
-            transaction.set(userDocRef, {
-                id: authUserUid, // Crucial for security rules
-                userID: authUserUid,
-                Nombre: email,
-                "Ultimo Ingreso": {
-                    "id_1": serverTimestamp() 
-                }
-            });
-          }
+        };
+
+        // Fire-and-forget the audit log. A failed log shouldn't block login.
+        addDoc(collection(db, "Auditoria"), auditPayload).catch(err => {
+            console.error("Failed to write login audit log:", err);
         });
-        console.log(`[AuthContext] Transaction for ${authUserUid} committed successfully.`);
-      } else {
-        console.warn("[AuthContext] userCredential.user is null after successful login.");
       }
-      router.push('/');
-    } catch (error) {
-      const firebaseError = error as FirestoreError;
-      console.error("[AuthContext] Login or Firestore update failed:", firebaseError);
       
-      if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(firebaseError.code)) {
-        // Error de credenciales, ya manejado en LoginForm
-      } else {
-        console.error(`[AuthContext] Error específico de Firestore durante la transacción (o setPersistence): ${firebaseError.message}`);
-      }
+      router.push('/');
+
+    } catch (error) {
+      const firebaseError = error as any; // Cast to any to access .code
+      console.error("[AuthContext] Login failed:", firebaseError);
       throw firebaseError; 
     }
   };
 
   const logout = async (): Promise<void> => {
+    // Log the logout action before signing out
+    if (user) {
+        const auditPayload = {
+            action: 'user_logout',
+            userId: user.id,
+            userName: user.name || user.email,
+            userRole: user.role,
+            timestamp: serverTimestamp(),
+            details: {
+                logoutEmail: user.email
+            }
+        };
+        // Fire-and-forget. A failed log shouldn't block logout.
+        addDoc(collection(db, "Auditoria"), auditPayload).catch(err => {
+            console.error("Failed to write logout audit log:", err);
+        });
+    }
+    
     await signOut(auth);
     router.push('/'); 
   };
+  
+  const createEmployee = async (data: CreateUserFormData): Promise<void> => {
+    if (!user || user.role !== 'admin') {
+      throw new Error("Solo los administradores pueden crear nuevos usuarios.");
+    }
+    const secondaryAppName = `secondary-auth-${Date.now()}`;
+    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAuth = getAuth(secondaryApp);
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(secondaryAuth, data.email, data.password);
+      const newFirebaseUser = userCredential.user;
+
+      if (!newFirebaseUser) {
+        throw new Error("No se pudo crear el usuario en Firebase Authentication.");
+      }
+
+      const userDocRef = doc(db, "Usuarios", newFirebaseUser.uid);
+      
+      const newUserDocData = {
+        Nombre: data.name,
+        Cedula: data.cedula,
+        Email: data.email,
+        Rol: 'employee',
+        FechaCreacion: serverTimestamp(),
+        CreadoPor: {
+          adminId: user.id,
+          adminEmail: user.email,
+          timestamp: new Date()
+        }
+      };
+
+      await setDoc(userDocRef, newUserDocData)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: newUserDocData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError;
+        });
+
+      // Log the creation action to the audit trail
+      const auditPayload = {
+          action: 'create_employee',
+          userId: user.id,
+          userName: user.name || user.email,
+          userRole: user.role,
+          timestamp: serverTimestamp(),
+          details: {
+              newEmployeeId: newFirebaseUser.uid,
+              newEmployeeEmail: data.email,
+              newEmployeeName: data.name,
+              newEmployeeCedula: data.cedula
+          }
+      };
+      await addDoc(collection(db, "Auditoria"), auditPayload);
+      
+      await signOut(secondaryAuth);
+      
+    } catch (error) {
+      await signOut(secondaryAuth); 
+      console.error("Error creating employee:", error);
+      throw error; 
+    }
+  };
+
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, login, logout, createEmployee, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

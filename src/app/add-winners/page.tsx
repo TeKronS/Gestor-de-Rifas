@@ -21,10 +21,12 @@ import type { Raffle, Prize } from '@/types';
 import { winnerFormSchema, type WinnerFormData } from '@/types';
 import { getRaffles } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
-import { initializeFirebase } from '@/firebase';
+import { db } from '@/lib/firebase';
 import { collection, doc, runTransaction, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
-
-const { firestore: db } = initializeFirebase();
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AddWinnersPage() {
   const { toast } = useToast();
@@ -33,6 +35,8 @@ export default function AddWinnersPage() {
   const [isLoadingRaffles, setIsLoadingRaffles] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const router = useRouter();
 
   const form = useForm<WinnerFormData>({
     resolver: zodResolver(winnerFormSchema),
@@ -44,6 +48,17 @@ export default function AddWinnersPage() {
       winnerImage: '',
     },
   });
+
+  useEffect(() => {
+    if (!isAuthLoading && user?.role !== 'admin') {
+      toast({
+        title: "Acceso Denegado",
+        description: "No tiene permiso para acceder a esta página.",
+        variant: "destructive",
+      });
+      router.push('/');
+    }
+  }, [user, isAuthLoading, router, toast]);
 
   useEffect(() => {
     async function loadRafflesData() {
@@ -74,28 +89,22 @@ export default function AddWinnersPage() {
   }, [selectedRaffleId, raffles, form]);
 
   const onSubmit = async (data: WinnerFormData) => {
+    if (!user) {
+        toast({ title: "Error", description: "Debe estar autenticado.", variant: "destructive" });
+        return;
+    }
     setIsSubmitting(true);
+    const counterRef = doc(db, "counters", "winnersCounter");
+    
     try {
-      const raffle = raffles.find(r => r.id === data.raffleId);
-      if (!raffle) {
-        toast({ title: "Error", description: "Rifa no encontrada.", variant: "destructive" });
-        setIsSubmitting(false);
-        return;
-      }
-      const prize = raffle.prizes.find(p => p.id === data.prizeId);
-      if (!prize) {
-        toast({ title: "Error", description: "Premio no encontrado.", variant: "destructive" });
-        setIsSubmitting(false);
-        return;
-      }
-
-      const counterRef = doc(db, "counters", "winnersCounter");
       const formattedWinnerId = await runTransaction(db, async (transaction) => {
         const counterDoc = await transaction.get(counterRef);
         let currentNumericId = 0;
         if (counterDoc.exists()) {
           currentNumericId = counterDoc.data()?.currentId || 0;
         } else {
+          // This transaction will fail if the user is not an admin,
+          // as they don't have permission to create the counter doc.
           transaction.set(counterRef, { currentId: 0 });
         }
         
@@ -103,6 +112,11 @@ export default function AddWinnersPage() {
         const generatedId = `winner${String(nextNumericId).padStart(4, '0')}`;
         
         transaction.update(counterRef, { currentId: nextNumericId });
+        
+        const raffle = raffles.find(r => r.id === data.raffleId);
+        if (!raffle) throw new Error("Rifa no encontrada.");
+        const prize = raffle.prizes.find(p => p.id === data.prizeId);
+        if (!prize) throw new Error("Premio no encontrado.");
 
         const winnerDataForFirestore = {
           ...data,
@@ -110,10 +124,31 @@ export default function AddWinnersPage() {
           prizeName: prize.name,
           awardDate: Timestamp.fromDate(data.awardDate),
           createdAt: serverTimestamp(),
+          createdBy: {
+            uid: user.id,
+            name: user.name || user.email,
+            email: user.email,
+          },
         };
 
         const newWinnerDocRef = doc(db, "Ganadores", generatedId);
         transaction.set(newWinnerDocRef, winnerDataForFirestore);
+
+        const auditRef = doc(collection(db, "Auditoria"));
+        transaction.set(auditRef, {
+            action: 'create_winner',
+            userId: user.id,
+            userName: user.name || user.email,
+            userRole: user.role,
+            timestamp: serverTimestamp(),
+            details: {
+                winnerId: generatedId,
+                raffleId: data.raffleId,
+                raffleTitle: raffle.title,
+                prizeName: prize.name,
+                winningTicketNumber: data.winningTicketNumber
+            }
+        });
         
         return generatedId;
       });
@@ -131,12 +166,27 @@ export default function AddWinnersPage() {
         winnerImage: '',
       });
     } catch (error) {
+      const permissionError = new FirestorePermissionError({
+        path: `counters/winnersCounter or Ganadores collection`,
+        operation: 'update', // This is a transaction, so it could be set, update, or get
+        requestResourceData: data,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+
       console.error("Error creating winner:", error);
       toast({ title: "Error al Registrar Ganador", description: (error as Error).message || "No se pudo registrar el ganador.", variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (isAuthLoading || user?.role !== 'admin') {
+    return (
+      <div className="flex justify-center items-center min-h-[calc(100vh-10rem)]">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <ProtectedRoute>
@@ -313,5 +363,3 @@ export default function AddWinnersPage() {
     </ProtectedRoute>
   );
 }
-
-    

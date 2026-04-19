@@ -24,6 +24,7 @@ import { getRaffles, getWinnerById, updateWinner } from '@/lib/raffles';
 import { cn } from '@/lib/utils';
 import { useParams, useRouter } from 'next/navigation';
 import { Timestamp } from 'firebase/firestore';
+import { useAuth } from '@/contexts/AuthContext';
 
 
 export default function EditWinnerPage() {
@@ -31,6 +32,7 @@ export default function EditWinnerPage() {
   const router = useRouter();
   const params = useParams();
   const winnerId = params.winnerId as string;
+  const { user, isLoading: isAuthLoading } = useAuth();
 
   const [raffles, setRaffles] = useState<Raffle[]>([]);
   const [winnerToEdit, setWinnerToEdit] = useState<Winner | null>(null);
@@ -51,6 +53,19 @@ export default function EditWinnerPage() {
   });
 
   useEffect(() => {
+    if (!isAuthLoading && user?.role !== 'admin') {
+      toast({
+        title: "Acceso Denegado",
+        description: "No tiene permiso para acceder a esta página.",
+        variant: "destructive",
+      });
+      router.push('/');
+    }
+  }, [user, isAuthLoading, router, toast]);
+
+  useEffect(() => {
+    if (user?.role !== 'admin') return;
+    
     async function loadInitialData() {
       if (!winnerId) {
         toast({ title: "Error", description: "ID de ganador no proporcionado.", variant: "destructive" });
@@ -107,7 +122,7 @@ export default function EditWinnerPage() {
       }
     }
     loadInitialData();
-  }, [winnerId, toast, router, form]);
+  }, [winnerId, toast, router, form, user]);
 
   const selectedRaffleId = form.watch('raffleId');
 
@@ -125,11 +140,11 @@ export default function EditWinnerPage() {
   }, [selectedRaffleId, raffles, form, winnerToEdit]);
 
   const onSubmit = async (data: WinnerFormData) => {
-    if (!winnerId) return;
+    if (!winnerId || !user) return;
     setIsSubmitting(true);
     try {
       // Pass allRaffles so updateWinner can denormalize raffleTitle and prizeName
-      await updateWinner(winnerId, data, raffles); 
+      await updateWinner(winnerId, data, raffles, user); 
       toast({
         title: "Ganador Actualizado",
         description: `El ganador con ID ${winnerId} ha sido actualizado exitosamente.`,
@@ -144,7 +159,7 @@ export default function EditWinnerPage() {
     }
   };
 
-  if (isLoadingData) {
+  if (isAuthLoading || user?.role !== 'admin' || isLoadingData) {
     return (
       <ProtectedRoute>
         <div className="flex justify-center items-center min-h-[calc(100vh-10rem)]">

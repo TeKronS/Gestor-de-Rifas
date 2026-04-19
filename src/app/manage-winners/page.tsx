@@ -12,28 +12,53 @@ import { getWinners } from '@/lib/raffles'; // This will now fetch from Firestor
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
 // import Image from 'next/image'; // Using img tag directly for simplicity with potentially internal/external URLs
 
 export default function ManageWinnersPage() {
   const [winners, setWinners] = useState<Winner[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
-    async function loadWinners() {
-      setIsLoading(true);
-      try {
-        const fetchedWinners = await getWinners();
-        setWinners(fetchedWinners);
-      } catch (error) {
-        console.error("Error fetching winners:", error);
-        toast({ title: "Error", description: "No se pudieron cargar los ganadores.", variant: "destructive" });
-      } finally {
-        setIsLoading(false);
-      }
+    if (!isAuthLoading && user?.role !== 'admin') {
+      toast({
+        title: "Acceso Denegado",
+        description: "No tiene permiso para acceder a esta página.",
+        variant: "destructive",
+      });
+      router.push('/');
     }
-    loadWinners();
-  }, [toast]);
+  }, [user, isAuthLoading, router, toast]);
+
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      async function loadWinners() {
+        setIsLoading(true);
+        try {
+          const fetchedWinners = await getWinners();
+          setWinners(fetchedWinners);
+        } catch (error) {
+          console.error("Error fetching winners:", error);
+          toast({ title: "Error", description: "No se pudieron cargar los ganadores.", variant: "destructive" });
+        } finally {
+          setIsLoading(false);
+        }
+      }
+      loadWinners();
+    }
+  }, [toast, user]);
+
+  if (isAuthLoading || user?.role !== 'admin') {
+    return (
+      <div className="flex justify-center items-center min-h-[calc(100vh-10rem)]">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <ProtectedRoute>

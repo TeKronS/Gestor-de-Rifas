@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -7,24 +6,52 @@ import type { Ticket } from '@/types';
 import { getTicketsByRaffleId, getTicketByNumber } from '@/lib/raffles';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Search, UserCircle, AlertCircle, Ticket as TicketIcon, Tag, Eye, EyeOff, Phone } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Search, UserCircle, AlertCircle, Ticket as TicketIcon, Eye, EyeOff, Phone, Fingerprint, Mail } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ViewPurchasedTicketsProps {
   raffleId: string;
 }
 
+/**
+ * Formats a phone number into a WhatsApp link.
+ * @param phone The phone number string. Can be a local or international format.
+ * @returns A formatted URL for WhatsApp, or null if the number is invalid.
+ */
+const formatWhatsAppLink = (phone?: string): string | null => {
+    if (!phone) return null;
+
+    const trimmedPhone = phone.trim();
+    // For international numbers starting with '+'
+    if (trimmedPhone.startsWith('+')) {
+        // Remove all non-digit characters except the leading '+'
+        const internationalDigits = trimmedPhone.substring(1).replace(/\D/g, '');
+        // Basic validation for some length
+        return internationalDigits.length > 8 ? `https://wa.me/${internationalDigits}` : null;
+    }
+    
+    // For local numbers (assuming Venezuela '58' by default)
+    const localDigits = trimmedPhone.replace(/\D/g, '');
+    // Handles cases like '04141234567' by removing the leading '0'
+    const numberWithoutLocalPrefix = localDigits.startsWith('0') ? localDigits.substring(1) : localDigits;
+    
+    // A typical Venezuelan mobile number has 10 digits (e.g., 4141234567)
+    return numberWithoutLocalPrefix.length === 10 ? `https://wa.me/58${numberWithoutLocalPrefix}` : null;
+};
+
+
 export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsProps) {
-  const [allConfirmedTickets, setAllConfirmedTickets] = useState<Ticket[]>([]); // Stores all CONFIRMED tickets for the raffle
-  const [displayedTickets, setDisplayedTickets] = useState<Ticket[]>([]); // Tickets to show in the table
+  const [allConfirmedTickets, setAllConfirmedTickets] = useState<Ticket[]>([]);
+  const [displayedTickets, setDisplayedTickets] = useState<Ticket[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSearchQuery, setActiveSearchQuery] = useState<string | null>(null); 
   
   const [isLoadingAllTickets, setIsLoadingAllTickets] = useState(true); 
   const [isSearchingSpecificTicket, setIsSearchingSpecificTicket] = useState(false); 
   const [userPrefersListVisible, setUserPrefersListVisible] = useState(false); 
+
+  const [visibleDetails, setVisibleDetails] = useState<Set<string>>(new Set());
 
   const { toast } = useToast();
 
@@ -33,7 +60,6 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     setIsLoadingAllTickets(true);
     try {
       const data = await getTicketsByRaffleId(raffleId);
-      // Now data is already a flat list of individual tickets
       const sortedData = data.sort((a,b) => a.ticketNumber.localeCompare(b.ticketNumber, undefined, { numeric: true }));
       setAllConfirmedTickets(sortedData);
     } catch (error) {
@@ -53,7 +79,6 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     if (isLoadingAllTickets) return; 
 
     if (activeSearchQuery) {
-      // If a search is active, don't change the displayed tickets
       return;
     }
 
@@ -62,6 +87,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     } else {
       setDisplayedTickets([]);
     }
+    setVisibleDetails(new Set());
   }, [allConfirmedTickets, userPrefersListVisible, activeSearchQuery, isLoadingAllTickets]);
 
 
@@ -82,7 +108,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     setDisplayedTickets([]); 
     try {
       const ticket = await getTicketByNumber(raffleId, trimmedSearchTerm);
-      if(ticket) { // The function now only returns confirmed tickets
+      if(ticket) {
         setDisplayedTickets([ticket]);
       } else {
         const message = `El ticket número ${trimmedSearchTerm} no fue encontrado o no está confirmado.`;
@@ -107,6 +133,18 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
       setUserPrefersListVisible(prev => !prev);
     }
   };
+  
+  const toggleTicketDetails = (ticketId: string) => {
+    setVisibleDetails(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(ticketId)) {
+            newSet.delete(ticketId);
+        } else {
+            newSet.add(ticketId);
+        }
+        return newSet;
+    });
+  };
 
   let mainButtonText: string;
   let MainButtonIcon: React.ElementType;
@@ -124,14 +162,6 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
     }
   }
 
-  const formatWhatsAppLink = (phone?: string): string | null => {
-    if (!phone) return null;
-    const cleanedPhone = phone.replace(/\D/g, ''); // Remove all non-digit characters
-    const phoneWithoutLeadingZero = cleanedPhone.startsWith('0') ? cleanedPhone.substring(1) : cleanedPhone;
-    if (phoneWithoutLeadingZero.length < 10) return null; // Basic validation for Venezuelan numbers (e.g., 4141234567)
-    return `https://wa.me/58${phoneWithoutLeadingZero}`;
-  };
-
   let content;
   if (isLoadingAllTickets && !activeSearchQuery) { 
     content = (
@@ -147,7 +177,92 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
         <p className="mt-4 text-muted-foreground">Buscando ticket...</p>
       </div>
     );
-  } else if (activeSearchQuery && displayedTickets.length === 0 && !isSearchingSpecificTicket) { 
+  } else if (displayedTickets.length > 0) {
+    content = (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {displayedTickets.map((ticket) => {
+            const isDetailsVisible = visibleDetails.has(ticket.id);
+            const whatsAppLink = formatWhatsAppLink(ticket.buyerPhoneNumber);
+            return (
+              <Card key={ticket.id} className="flex flex-col shadow-md hover:shadow-lg transition-shadow">
+                 <CardHeader>
+                    <CardTitle className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 text-primary">
+                            <TicketIcon className="h-6 w-6" />
+                            Ticket: {ticket.ticketNumber}
+                        </span>
+                    </CardTitle>
+                    <div className="pt-2">
+                        <p className="text-sm text-muted-foreground">Comprador</p>
+                        <p className="text-lg font-semibold text-foreground">{ticket.buyerName}</p>
+                    </div>
+                </CardHeader>
+                <CardContent className="flex-grow space-y-3">
+                   {isDetailsVisible && (
+                       <div className="space-y-3 pt-2 border-t">
+                            <div className="flex items-start gap-3">
+                                <Fingerprint className="h-5 w-5 text-muted-foreground mt-1 flex-shrink-0" />
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Cédula de Identidad</p>
+                                    <p className="font-medium">{ticket.buyerId}</p>
+                                </div>
+                            </div>
+                            {ticket.buyerPhoneNumber && (
+                                <div className="flex items-start gap-3">
+                                    <Phone className="h-5 w-5 text-muted-foreground mt-1 flex-shrink-0" />
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Teléfono</p>
+                                        {whatsAppLink ? (
+                                            <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+                                                {ticket.buyerPhoneNumber} (WhatsApp)
+                                            </a>
+                                        ) : (
+                                            <p className="font-medium">{ticket.buyerPhoneNumber}</p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                            {ticket.buyerEmail && (
+                                <div className="flex items-start gap-3">
+                                    <Mail className="h-5 w-5 text-muted-foreground mt-1 flex-shrink-0" />
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Correo Electrónico</p>
+                                        <a href={`mailto:${ticket.buyerEmail}`} className="font-medium text-primary hover:underline break-all">
+                                            {ticket.buyerEmail}
+                                        </a>
+                                    </div>
+                                </div>
+                            )}
+                       </div>
+                   )}
+                </CardContent>
+                <CardFooter className="flex w-full flex-col sm:flex-row gap-2 pt-4 border-t">
+                  {!isDetailsVisible && whatsAppLink ? (
+                    <>
+                      <Button variant="secondary" className="flex-1" onClick={() => toggleTicketDetails(ticket.id)}>
+                        <Eye className="mr-2 h-4 w-4" />
+                        Detalles
+                      </Button>
+                      <Button asChild className="flex-1 bg-green-600 hover:bg-green-700 text-white">
+                        <a href={whatsAppLink} target="_blank" rel="noopener noreferrer">
+                          <Phone className="mr-2 h-4 w-4" />
+                          WhatsApp
+                        </a>
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="secondary" className="w-full" onClick={() => toggleTicketDetails(ticket.id)}>
+                      {isDetailsVisible ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                      {isDetailsVisible ? 'Ocultar Detalles' : 'Mostrar Detalles'}
+                    </Button>
+                  )}
+                </CardFooter>
+              </Card>
+            )
+        })}
+      </div>
+    );
+  } else if (activeSearchQuery) {
     content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <AlertCircle className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -155,15 +270,7 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
         <p className="text-muted-foreground">El número de ticket "{activeSearchQuery}" no existe o su pago no ha sido confirmado.</p>
       </div>
     );
-  } else if (!userPrefersListVisible && !activeSearchQuery && displayedTickets.length === 0 && allConfirmedTickets.length > 0) { 
-    content = (
-      <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
-        <EyeOff className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-        <p className="text-lg font-medium">La lista de tickets confirmados está oculta.</p>
-        <p className="text-muted-foreground">Presione "{mainButtonText}" para ver los tickets.</p>
-      </div>
-    );
-  } else if (allConfirmedTickets.length === 0) { 
+  } else if (userPrefersListVisible) {
      content = (
       <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
         <TicketIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -171,46 +278,12 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
         <p className="text-muted-foreground">Los tickets confirmados aparecerán aquí.</p>
       </div>
     );
-  } else { 
+  } else {
     content = (
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead><Tag className="h-4 w-4 inline mr-1"/>Ticket Nº</TableHead>
-              <TableHead><UserCircle className="h-4 w-4 inline mr-1"/>Comprador</TableHead>
-              <TableHead>Cédula</TableHead>
-              <TableHead><Phone className="h-4 w-4 inline mr-1"/>Teléfono</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {displayedTickets.map((ticket) => {
-              const whatsappLink = formatWhatsAppLink(ticket.buyerPhoneNumber);
-              return (
-                <TableRow key={ticket.id}>
-                  <TableCell className="font-medium">{ticket.ticketNumber}</TableCell>
-                  <TableCell>
-                    {whatsappLink ? (
-                      <a 
-                        href={whatsappLink} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline hover:text-accent font-medium"
-                        title={`Enviar WhatsApp a ${ticket.buyerName}`}
-                      >
-                        {ticket.buyerName}
-                      </a>
-                    ) : (
-                      ticket.buyerName
-                    )}
-                  </TableCell>
-                  <TableCell>{ticket.buyerId}</TableCell>
-                  <TableCell>{ticket.buyerPhoneNumber || 'N/A'}</TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+      <div className="text-center py-12 border-2 border-dashed border-border rounded-lg">
+        <Search className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+        <p className="text-lg font-medium">Busque un ticket para empezar.</p>
+        <p className="text-muted-foreground">Utilice el campo de búsqueda para encontrar un ticket por su número.</p>
       </div>
     );
   }
@@ -238,10 +311,12 @@ export default function ViewPurchasedTickets({ raffleId }: ViewPurchasedTicketsP
             <Search className="mr-2 h-4 w-4" />
             {isSearchingSpecificTicket ? "Buscando..." : "Buscar"}
           </Button>
-          <Button onClick={handleToggleOrShowAllButton} variant="secondary" disabled={isLoadingAllTickets}>
-            <MainButtonIcon className="mr-2 h-4 w-4" />
-            {mainButtonText}
-          </Button>
+          {allConfirmedTickets.length > 0 && (
+            <Button onClick={handleToggleOrShowAllButton} variant="secondary" disabled={isLoadingAllTickets}>
+                <MainButtonIcon className="mr-2 h-4 w-4" />
+                {mainButtonText}
+            </Button>
+          )}
         </div>
         {content}
       </CardContent>
