@@ -1,9 +1,9 @@
-
 "use client";
 
 import React from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -95,7 +95,7 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
                       />
                     </FormControl>
                   </div>
-                  {imageUrlValue && raffleFormSchema.shape.imageUrl.safeParse(imageUrlValue).success && (
+                  {imageUrlValue && z.string().url().safeParse(imageUrlValue).success && (
                     <div className="mt-4 relative w-full aspect-video border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
                       <img
                         src={imageUrlValue}
