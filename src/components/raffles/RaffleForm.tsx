@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
@@ -14,10 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight, CheckSquare, Upload, Banknote, Landmark, Gift } from 'lucide-react';
+import { CalendarIcon, PlusCircle, Trash2, Package, Tag, Hash, Info, ListChecks, DollarSign, Image as ImageIcon, ToggleRight, CheckSquare, Banknote, Landmark, Gift } from 'lucide-react';
 import type { RaffleFormData } from '@/types';
 import { raffleFormSchema } from '@/types';
-import { useToast } from '@/hooks/use-toast';
 
 interface RaffleFormProps {
   onSubmit: (data: RaffleFormData) => Promise<void>;
@@ -26,10 +25,6 @@ interface RaffleFormProps {
 }
 
 export default function RaffleForm({ onSubmit, initialData, isLoading = false }: RaffleFormProps) {
-  const { toast } = useToast();
-  const [imagePreview, setImagePreview] = useState<string | null>(initialData?.imageUrl || null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
   const form = useForm<RaffleFormData>({
     resolver: zodResolver(raffleFormSchema),
     defaultValues: initialData || {
@@ -51,58 +46,11 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
     name: 'prizes',
   });
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    
-    const MAX_IMAGE_SIZE_MB = 4;
-    const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
-
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-        form.setError("imageUrl", { type: "manual", message: `El archivo es demasiado grande. El máximo es ${MAX_IMAGE_SIZE_MB}MB.` });
-        return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-        const dataUrl = reader.result as string;
-
-        const img = new Image();
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            // Simple compression by resizing if image is large
-            let { width, height } = img;
-            const MAX_DIMENSION = 1200; // Resize images to a max width/height of 1200px
-            if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-                if (width > height) {
-                    height = Math.round((height * MAX_DIMENSION) / width);
-                    width = MAX_DIMENSION;
-                } else {
-                    width = Math.round((width * MAX_DIMENSION) / height);
-                    height = MAX_DIMENSION;
-                }
-            }
-            
-            canvas.width = width;
-            canvas.height = height;
-            ctx?.drawImage(img, 0, 0, width, height);
-
-            const compressedDataUrl = canvas.toDataURL(file.type, 0.9); // 0.9 is JPEG/WebP quality
-
-            form.setValue('imageUrl', compressedDataUrl, { shouldValidate: true });
-            setImagePreview(compressedDataUrl);
-        };
-        img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  };
-
-
   const handleFormSubmit = async (data: RaffleFormData) => {
     await onSubmit(data);
   };
+  
+  const imageUrlValue = form.watch('imageUrl');
 
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-xl">
@@ -136,30 +84,30 @@ export default function RaffleForm({ onSubmit, initialData, isLoading = false }:
               name="imageUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Imagen Principal de la Rifa *</FormLabel>
-                  <FormControl>
-                    <div>
-                      <input 
-                        type="file" 
-                        ref={fileInputRef} 
-                        onChange={handleImageUpload} 
-                        accept="image/png, image/jpeg, image/webp" 
-                        className="hidden" 
+                  <FormLabel>URL de la Imagen de la Rifa *</FormLabel>
+                  <div className="relative">
+                    <ImageIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <FormControl>
+                      <Input
+                        placeholder="https://ejemplo.com/imagen.png"
+                        {...field}
+                        className="pl-10"
                       />
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-full"
-                      >
-                        <Upload className="mr-2 h-4 w-4" />
-                        Seleccionar Imagen
-                      </Button>
-                    </div>
-                  </FormControl>
-                  {imagePreview && (
+                    </FormControl>
+                  </div>
+                  {imageUrlValue && raffleFormSchema.shape.imageUrl.safeParse(imageUrlValue).success && (
                     <div className="mt-4 relative w-full aspect-video border-2 border-dashed border-primary/50 rounded-lg overflow-hidden mx-auto p-1 bg-muted/50">
-                      <img src={imagePreview} alt="Vista previa de la rifa" className="object-contain w-full h-full rounded-md" />
+                      <img
+                        src={imageUrlValue}
+                        alt="Vista previa de la rifa"
+                        data-ai-hint="raffle prize"
+                        className="object-contain w-full h-full rounded-md"
+                        onError={(e) => {
+                            const target = e.currentTarget as HTMLImageElement;
+                            target.onerror = null; // prevents looping
+                            target.style.display = 'none'; // Hide broken image icon
+                        }}
+                      />
                     </div>
                   )}
                   <FormMessage />

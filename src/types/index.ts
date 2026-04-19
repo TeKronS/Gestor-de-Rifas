@@ -169,21 +169,9 @@ export const prizeSchema = z.object({
 
 export type PrizeFormData = z.infer<typeof prizeSchema>;
 
-const MAX_IMAGE_SIZE_MB = 4;
-const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
-
 export const raffleFormSchema = z.object({
   title: z.string().min(3, { message: 'El título debe tener al menos 3 caracteres.' }),
-  imageUrl: z.string()
-    .min(1, { message: "La imagen es obligatoria." })
-    .refine((dataUrl) => {
-        if (!dataUrl.startsWith('data:image/')) return false;
-        const base64 = dataUrl.split(',')[1];
-        if (!base64) return false;
-        // Estimate byte size from base64 string length
-        const byteLength = base64.length * (3 / 4) - 2;
-        return byteLength <= MAX_IMAGE_SIZE_BYTES;
-    }, `El tamaño de la imagen no debe superar los ${MAX_IMAGE_SIZE_MB}MB.`),
+  imageUrl: z.string().min(1, { message: 'La URL de la imagen es obligatoria.' }).url({ message: 'Por favor, ingrese una URL válida.' }),
   ticketQuantity: z.union([
     z.literal(999),
     z.literal(9999),
