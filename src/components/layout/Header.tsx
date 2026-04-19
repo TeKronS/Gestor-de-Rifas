@@ -13,7 +13,7 @@ export default function Header() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/" className="flex items-center gap-2 text-2xl font-bold">
           <Crown className="h-8 w-8 text-accent" />
-          <span>Gana con los J</span>
+          <span>Gestor de Rifas Pro</span>
         </Link>
         <nav>
           {isLoading ? (

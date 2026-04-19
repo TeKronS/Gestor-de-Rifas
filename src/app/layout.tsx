@@ -18,8 +18,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Gana con los J - Admin',
-  description: 'Administración de Rifas',
+  title: 'Gestor de Rifas Pro',
+  description: 'La plataforma definitiva para administrar tus rifas de manera profesional y eficiente.',
 };
 
 export default function RootLayout({
