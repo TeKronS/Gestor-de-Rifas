@@ -99,9 +99,9 @@ service cloud.firestore {
                                                                   
                                                               // --- Collection: Auditoria ---
                                                                   match /Auditoria/{auditId} {
-                                                                      // Allow any authenticated user to create a log for themselves.
-                                                                      // Prevent spoofing by forcing the userId to match the requester's UID.
-                                                                      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+                                                                      // Allow any authenticated user to create a log.
+                                                                      // The log is immutable from the client because read/update/delete are denied.
+                                                                      allow create: if isAuth();
                                                                       
                                                                       // Deny all reads, updates, and deletes from the client to make logs immutable.
                                                                       allow read, update, delete: if false;
