@@ -18,6 +18,11 @@ service cloud.firestore {
                                               return get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data;
                           }
 
+                              function isAdmin() {
+                                      // Check for existence of the Rol field before accessing it
+                                            return isAuth() && 'Rol' in getUserData() && getUserData().Rol == 'admin';
+                              }
+
                                   function isEmployeeOrAdmin() {
                                           // A user is an employee or admin if they are authenticated and their role is either 'employee' or 'admin'.
                                                 return isAuth() && ('Rol' in getUserData() && (getUserData().Rol == 'employee' || getUserData().Rol == 'admin'));
@@ -27,14 +32,10 @@ service cloud.firestore {
                                           match /Rifas/{raffleId} {
                                                   allow get, list: if true;
 
-                                                        allow create, delete: if 
-                                                          isAuth() && 
-                                                          'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                          get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                        allow create, delete: if isAdmin();
                                                               
                                                                     allow update: if 
-                                                                            (isAuth() && 'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
-                                                                            (
+                                                                            isAdmin() || (
                                                                                         isEmployeeOrAdmin() &&
                                                                                                   // Employees can only update fields related to ticket sales, not core raffle details.
                                                                                                             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ticketsSold', 'availableTicketNumbers', 'purchasedTicketNumbers', 'paymentSummary'])
@@ -66,47 +67,33 @@ service cloud.firestore {
 
                                               // --- Collection: Usuarios ---
                                                   match /Usuarios/{userId} {
-                                                          allow create: if 
-                                                              isAuth() && 
-                                                              'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                              get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                          // Use inlined admin check to avoid recursion
+                                                                allow create: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
                                                                       
-                                                                            // CRITICAL: A user must read their own doc for the app to get the role.
-                                                                                  // An admin must read any user's doc.
-                                                                                        // This rule is self-contained and avoids recursive function calls.
-                                                                                              allow get: if isOwner(userId);
+                                                                            // CRITICAL: This is the corrected, non-recursive rule.
+                                                                            // A user can read their own document, or an admin can read any document.
+                                                                            // The admin check is self-contained and does not cause a loop.
+                                                                            allow get: if isOwner(userId) || (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
                                                                                                     
-                                                                                                          allow list: if 
-                                                                                                              isAuth() && 
-                                                                                                              'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                                                                              get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                                                          allow list: if isAdmin();
                                                                                                                 
                                                                                                                       // An admin can update any profile. A user can update their own profile but cannot change their own role.
                                                                                                                             allow update: if 
-                                                                                                                                    (isAuth() && 'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
+                                                                                                                                    isAdmin() || 
                                                                                                                                             (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
                                                                                                                                                     
-                                                                                                                                                          allow delete: if 
-                                                                                                                                                              isAuth() && 
-                                                                                                                                                              'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                                                                                                                              get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                                                                                                          allow delete: if isAdmin();
                                                   }
 
                                                       // --- Collection: Ganadores ---
                                                           match /Ganadores/{winnerId} {
                                                                   allow get, list: if true;
-                                                                        allow write: if 
-                                                                            isAuth() && 
-                                                                            'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                                            get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                        allow write: if isAdmin(); // write = create, update, delete
                                                           }
 
                                                               // --- Collection: Contadores ---
                                                                   match /counters/{counterDocId} {
-                                                                          allow read, write: if 
-                                                                              isAuth() && 
-                                                                              'Rol' in get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data &&
-                                                                              get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+                                                                          allow read, write: if isAdmin();
                                                                   }
                                                                   
                                                               // --- Collection: Auditoria ---
