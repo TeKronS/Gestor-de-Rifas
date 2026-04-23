@@ -3,107 +3,90 @@ rules_version = '2';
 service cloud.firestore {
     match /databases/{database}/documents {
 
-          // --- Helper Functions ---
-              function isAuth() {
-                      return request.auth != null;
-              }
+        // --- Helper Functions (Simple Only) ---
+        function isAuth() {
+          return request.auth != null;
+        }
 
-                  function isOwner(userId) {
-                          return isAuth() && request.auth.uid == userId;
-                  }
-                      
-                          function getUserData() {
-                                  // This can only be safely called if the rule allowing the get()
-                                        // does not recursively depend on this function's result.
-                                              return get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data;
-                          }
+        function isOwner(userId) {
+          return isAuth() && request.auth.uid == userId;
+        }
+    
+        // --- Collection: Rifas ---
+        match /Rifas/{raffleId} {
+            allow get, list: if true;
 
-                              function isAdmin() {
-                                      // Check for existence of the Rol field before accessing it
-                                            return isAuth() && 'Rol' in getUserData() && getUserData().Rol == 'admin';
-                              }
+            allow create, delete: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+            
+            allow update: if 
+                // Admins can update any field
+                (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
+                // Employees can only update ticket sale related fields
+                (
+                    (isAuth() && (get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'employee' || get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin')) &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ticketsSold', 'availableTicketNumbers', 'purchasedTicketNumbers', 'paymentSummary'])
+                );
 
-                                  function isEmployeeOrAdmin() {
-                                          // A user is an employee or admin if they are authenticated and their role is either 'employee' or 'admin'.
-                                                return isAuth() && ('Rol' in getUserData() && (getUserData().Rol == 'employee' || getUserData().Rol == 'admin'));
-                                  }
+            // Subcollection: Public Pending Payments
+            match /PagosPublicosPendientes/{pagoPendienteId} {
+                allow create: if
+                    request.resource.data.keys().hasAll(['buyerName', 'buyerId', 'buyerPhoneNumber', 'buyerEmail', 'amount', 'reference', 'issuingBank', 'receivingBank', 'paymentDate', 'paymentMethod', 'ticketQuantity', 'raffleTitle', 'clientSubmittedAt', 'status']) &&
+                    request.resource.data.buyerName is string && request.resource.data.buyerName.size() > 0 && request.resource.data.buyerName.size() < 100 &&
+                    request.resource.data.buyerId is string && request.resource.data.buyerId.size() > 0 &&
+                    request.resource.data.buyerPhoneNumber is string && request.resource.data.buyerPhoneNumber.size() > 5 && request.resource.data.buyerPhoneNumber.size() < 25 &&
+                    request.resource.data.buyerEmail is string && request.resource.data.buyerEmail.matches('.+@.+\\..+') &&
+                    request.resource.data.amount is number && request.resource.data.amount > 0 &&
+                    request.resource.data.reference is string && request.resource.data.reference.size() > 0 && request.resource.data.reference.size() < 50 &&
+                    request.resource.data.issuingBank is string && request.resource.data.issuingBank.size() > 0 && request.resource.data.issuingBank.size() < 100 &&
+                    request.resource.data.receivingBank is string && request.resource.data.receivingBank.size() > 0 && request.resource.data.receivingBank.size() < 100 &&
+                    request.resource.data.paymentDate is string && request.resource.data.paymentDate.size() > 0 && 
+                    request.resource.data.paymentMethod is string && request.resource.data.paymentMethod.size() > 0 && request.resource.data.paymentMethod.size() < 50 &&
+                    request.resource.data.ticketQuantity is number && request.resource.data.ticketQuantity > 0 &&
+                    request.resource.data.raffleTitle is string && request.resource.data.raffleTitle.size() > 0 && request.resource.data.raffleTitle.size() < 150 &&
+                    request.resource.data.clientSubmittedAt == request.time &&
+                    request.resource.data.status == 'pending' &&
+                    !("beingVerifiedBy" in request.resource.data);
 
-                                      // --- Collection: Rifas ---
-                                          match /Rifas/{raffleId} {
-                                                  allow get, list: if true;
+                allow read, update, delete: if isAuth() && (get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'employee' || get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
+            }
+        }
 
-                                                        allow create, delete: if isAdmin();
-                                                              
-                                                                    allow update: if 
-                                                                            isAdmin() || (
-                                                                                        isEmployeeOrAdmin() &&
-                                                                                                  // Employees can only update fields related to ticket sales, not core raffle details.
-                                                                                                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ticketsSold', 'availableTicketNumbers', 'purchasedTicketNumbers', 'paymentSummary'])
-                                                                            );
+        // --- Collection: Usuarios ---
+        match /Usuarios/{userId} {
+            allow create: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+            
+            // A user can read their own doc. An admin can read any other doc. This avoids recursion.
+            allow get: if isOwner(userId) || (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
+            
+            allow list: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+            
+            // An admin can update any profile. A user can update their own profile but cannot change their own role.
+            allow update: if 
+                (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin') || 
+                (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
+                
+            allow delete: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+        }
 
-                                                                                  // Subcollection: Public Pending Payments
-                                                                                        match /PagosPublicosPendientes/{pagoPendienteId} {
-                                                                                                  allow create: if
-                                                                                                            request.resource.data.keys().hasAll(['buyerName', 'buyerId', 'buyerPhoneNumber', 'buyerEmail', 'amount', 'reference', 'issuingBank', 'receivingBank', 'paymentDate', 'paymentMethod', 'ticketQuantity', 'raffleTitle', 'clientSubmittedAt', 'status']) &&
-                                                                                                                      request.resource.data.buyerName is string && request.resource.data.buyerName.size() > 0 && request.resource.data.buyerName.size() < 100 &&
-                                                                                                                                request.resource.data.buyerId is string && request.resource.data.buyerId.size() > 0 &&
-                                                                                                                                          request.resource.data.buyerPhoneNumber is string && request.resource.data.buyerPhoneNumber.size() > 5 && request.resource.data.buyerPhoneNumber.size() < 25 &&
-                                                                                                                                                    request.resource.data.buyerEmail is string && request.resource.data.buyerEmail.matches('.+@.+\\..+') &&
-                                                                                                                                                              request.resource.data.amount is number && request.resource.data.amount > 0 &&
-                                                                                                                                                                        request.resource.data.reference is string && request.resource.data.reference.size() > 0 && request.resource.data.reference.size() < 50 &&
-                                                                                                                                                                                  request.resource.data.issuingBank is string && request.resource.data.issuingBank.size() > 0 && request.resource.data.issuingBank.size() < 100 &&
-                                                                                                                                                                                            request.resource.data.receivingBank is string && request.resource.data.receivingBank.size() > 0 && request.resource.data.receivingBank.size() < 100 &&
-                                                                                                                                                                                                      request.resource.data.paymentDate is string && request.resource.data.paymentDate.size() > 0 && 
-                                                                                                                                                                                                                request.resource.data.paymentMethod is string && request.resource.data.paymentMethod.size() > 0 && request.resource.data.paymentMethod.size() < 50 &&
-                                                                                                                                                                                                                          request.resource.data.ticketQuantity is number && request.resource.data.ticketQuantity > 0 &&
-                                                                                                                                                                                                                                    request.resource.data.raffleTitle is string && request.resource.data.raffleTitle.size() > 0 && request.resource.data.raffleTitle.size() < 150 &&
-                                                                                                                                                                                                                                              request.resource.data.clientSubmittedAt == request.time &&
-                                                                                                                                                                                                                                                        request.resource.data.status == 'pending' &&
-                                                                                                                                                                                                                                                                  !("beingVerifiedBy" in request.resource.data);
+        // --- Collection: Ganadores ---
+        match /Ganadores/{winnerId} {
+            allow get, list: if true;
+            allow write: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin'; // write = create, update, delete
+        }
 
-                                                                                                                                                                                                                                  allow read, update, delete: if isEmployeeOrAdmin();
-                                                                                        }
-                                          }
-
-                                              // --- Collection: Usuarios ---
-                                                  match /Usuarios/{userId} {
-                                                          // Use inlined admin check to avoid recursion
-                                                                allow create: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
-                                                                      
-                                                                            // CRITICAL: This is the corrected, non-recursive rule.
-                                                                            // A user can read their own document, or an admin can read any document.
-                                                                            // The admin check is self-contained and does not cause a loop.
-                                                                            allow get: if isOwner(userId) || (isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin');
-                                                                                                    
-                                                                                                          allow list: if isAdmin();
-                                                                                                                
-                                                                                                                      // An admin can update any profile. A user can update their own profile but cannot change their own role.
-                                                                                                                            allow update: if 
-                                                                                                                                    isAdmin() || 
-                                                                                                                                            (isOwner(userId) && request.resource.data.Rol == resource.data.Rol);
-                                                                                                                                                    
-                                                                                                                                                          allow delete: if isAdmin();
-                                                  }
-
-                                                      // --- Collection: Ganadores ---
-                                                          match /Ganadores/{winnerId} {
-                                                                  allow get, list: if true;
-                                                                        allow write: if isAdmin(); // write = create, update, delete
-                                                          }
-
-                                                              // --- Collection: Contadores ---
-                                                                  match /counters/{counterDocId} {
-                                                                          allow read, write: if isAdmin();
-                                                                  }
-                                                                  
-                                                              // --- Collection: Auditoria ---
-                                                                  match /Auditoria/{auditId} {
-                                                                      // Allow any authenticated user to create a log for themselves.
-                                                                      // Prevent spoofing by forcing the userId to match the requester's UID.
-                                                                      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
-                                                                      
-                                                                      // Deny all reads, updates, and deletes from the client to make logs immutable.
-                                                                      allow read, update, delete: if false;
-                                                                  }
+        // --- Collection: Contadores ---
+        match /counters/{counterDocId} {
+            allow read, write: if isAuth() && get(/databases/$(database)/documents/Usuarios/$(request.auth.uid)).data.Rol == 'admin';
+        }
+        
+        // --- Collection: Auditoria ---
+        match /Auditoria/{auditId} {
+            // Allow any authenticated user to create a log for themselves.
+            // Prevent spoofing by forcing the userId to match the requester's UID.
+            allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+            
+            // Deny all reads, updates, and deletes from the client to make logs immutable.
+            allow read, update, delete: if false;
+        }
     }
 }
