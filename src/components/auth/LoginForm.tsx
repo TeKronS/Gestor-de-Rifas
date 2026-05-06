@@ -64,8 +64,8 @@ export default function LoginForm() {
           <Info className="h-4 w-4 text-accent" />
           <AlertTitle className="text-primary font-bold text-xs">Acceso Demo</AlertTitle>
           <AlertDescription className="text-[10px] leading-tight mt-1">
-            <strong>Email:</strong> ejemplo@gmail.com<br />
-            <strong>Clave:</strong> 123456789
+            <strong>Email:</strong> example@gmail.com<br />
+            <strong>Clave:</strong> 55555555
           </AlertDescription>
         </Alert>
       </div>
@@ -138,11 +138,11 @@ export default function LoginForm() {
             <div className="bg-primary/5 p-3 rounded-md border border-accent/20 font-mono text-sm space-y-1">
               <p className="flex justify-between">
                 <span className="text-primary font-bold">Email:</span> 
-                <span className="text-foreground select-all">ejemplo@gmail.com</span>
+                <span className="text-foreground select-all">example@gmail.com</span>
               </p>
               <p className="flex justify-between">
                 <span className="text-primary font-bold">Clave:</span> 
-                <span className="text-foreground select-all">123456789</span>
+                <span className="text-foreground select-all">55555555</span>
               </p>
             </div>
             <p className="mt-3 text-[10px] text-center text-muted-foreground italic">
