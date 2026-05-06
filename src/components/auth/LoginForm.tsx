@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
-import { Mail, Lock, AlertTriangle } from 'lucide-react';
+import { Mail, Lock, AlertTriangle, Info } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { FirebaseError } from 'firebase/app';
 
@@ -37,7 +38,6 @@ export default function LoginForm() {
     form.clearErrors(); // Clear previous errors, including root errors
     try {
       await login(values.email, values.password);
-      // Navigation will be handled by the AuthContext or can be done here if login is successful
     } catch (error) {
       console.error("Login failed on form:", error);
       const firebaseError = error as FirebaseError;
@@ -57,8 +57,20 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-10rem)]">
-      <Card className="w-full max-w-md shadow-xl">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-10rem)] relative px-4">
+      {/* Aviso móvil: aparece arriba del formulario en pantallas pequeñas */}
+      <div className="w-full max-w-md mb-4 sm:hidden animate-in fade-in slide-in-from-top-4 duration-500">
+        <Alert className="shadow-lg border-accent bg-card border-2">
+          <Info className="h-4 w-4 text-accent" />
+          <AlertTitle className="text-primary font-bold text-xs">Acceso Demo</AlertTitle>
+          <AlertDescription className="text-[10px] leading-tight mt-1">
+            <strong>Email:</strong> ejemplo@gmail.com<br />
+            <strong>Clave:</strong> 123456789
+          </AlertDescription>
+        </Alert>
+      </div>
+
+      <Card className="w-full max-w-md shadow-xl border-t-4 border-t-primary">
         <CardHeader>
           <CardTitle className="text-3xl font-bold text-center text-primary">Iniciar Sesión</CardTitle>
           <CardDescription className="text-center">
@@ -108,13 +120,37 @@ export default function LoginForm() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={form.formState.isSubmitting}>
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-bold text-lg shadow-md" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Ingresando..." : "Ingresar"}
               </Button>
             </form>
           </Form>
         </CardContent>
       </Card>
+
+      {/* Ventana Flotante de Credenciales Demo (Desktop) */}
+      <div className="fixed bottom-8 right-8 z-50 hidden sm:block animate-in fade-in slide-in-from-bottom-8 duration-1000">
+        <Alert className="w-80 shadow-2xl border-2 border-accent bg-card/95 backdrop-blur-sm">
+          <Info className="h-6 w-6 text-accent" />
+          <AlertTitle className="text-primary font-bold text-lg">Prueba la Aplicación</AlertTitle>
+          <AlertDescription className="mt-2">
+            <p className="text-sm text-muted-foreground mb-3">Usa esta cuenta de prueba para explorar todas las funciones de administrador:</p>
+            <div className="bg-primary/5 p-3 rounded-md border border-accent/20 font-mono text-sm space-y-1">
+              <p className="flex justify-between">
+                <span className="text-primary font-bold">Email:</span> 
+                <span className="text-foreground select-all">ejemplo@gmail.com</span>
+              </p>
+              <p className="flex justify-between">
+                <span className="text-primary font-bold">Clave:</span> 
+                <span className="text-foreground select-all">123456789</span>
+              </p>
+            </div>
+            <p className="mt-3 text-[10px] text-center text-muted-foreground italic">
+              Haz clic sobre los datos para copiarlos.
+            </p>
+          </AlertDescription>
+        </Alert>
+      </div>
     </div>
   );
 }
