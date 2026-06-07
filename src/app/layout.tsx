@@ -20,6 +20,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Gestor de Rifas Pro',
   description: 'La plataforma definitiva para administrar tus rifas de manera profesional y eficiente.',
+  icons: {
+    icon: '/RifaIcon.png',
+  },
 };
 
 export default function RootLayout({
